@@ -1,6 +1,8 @@
 # Installing acados for the MPC
 
 > Author: Pedro Librado
+>
+> Last modified by: Pedro Librado, unknown date
 
 This section tells you how to install acados and compile the `mpc_node` node of the `usv_control` package. The package is in the [vanttec_usv](https://github.com/vanttec/vanttec_usv) repository. Select the guide for your computer from the table in "Which guide to use".
 

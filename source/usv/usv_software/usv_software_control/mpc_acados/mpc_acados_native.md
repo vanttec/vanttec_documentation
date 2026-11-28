@@ -1,6 +1,8 @@
 # Ubuntu 22.04 and Jetson, without Docker
 
 > Author: Pedro Librado
+>
+> Last modified by: Pedro Librado, unknown date
 
 This guide tells you how to install acados and compile `mpc_node` on a computer that runs ROS 2 Humble directly, without Docker. It applies to two computers: a laptop with Ubuntu 22.04, and the Jetson Orin Nano of the boat. Read [Installing acados for the MPC](mpc_acados.md) first. That page explains the parts of the system and the test status of this guide.
 

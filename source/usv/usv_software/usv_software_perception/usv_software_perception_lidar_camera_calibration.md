@@ -1,6 +1,8 @@
 # Camera and LiDAR calibration
 
 > Author: Pedro Librado
+>
+> Last modified by: Pedro Librado, unknown date
 
 This page tells you how to calibrate the USB webcam (Logitech C920) and the
 Velodyne VLP-16 LiDAR of the USV. It also tells you how to find and repair the

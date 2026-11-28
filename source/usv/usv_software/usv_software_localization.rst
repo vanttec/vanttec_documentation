@@ -1,11 +1,22 @@
 Localization
 ============
 
+.. toctree::
+   :hidden:
+
+   ./usv_software_localization/usv_software_localization_package
+   ./usv_software_localization/usv_software_localization_nodes
+   ./usv_software_localization/usv_software_localization_launch_files
+   ./usv_software_localization/usv_software_localization_config_files
+
 Setting up ELLIPSE-2D
 ---------------------
 
 Author:
   * Demian Marin 
+
+Last modified by:
+  * Demian Marin, unknown date
 
 .. contents:: 
   :depth: 2
@@ -261,3 +272,5 @@ Troubleshoot
 4. GNSS Solution
 
    * "Insufficient Obs" error indicates antenna system issues. Inspect connector integrity and cable connections
+
+

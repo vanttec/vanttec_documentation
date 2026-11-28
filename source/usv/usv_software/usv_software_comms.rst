@@ -4,6 +4,9 @@ Comms
 Author:
  * Max Pacheco Ramírez
 
+Last modified by:
+ * Max Pacheco Ramírez, unknown date
+
 .. contents:: To enable remote communication from the OGS (On-Ground-Station) to the boat (Jetson Computer), the following tasks are performed:
   :depth: 2
   :local:
