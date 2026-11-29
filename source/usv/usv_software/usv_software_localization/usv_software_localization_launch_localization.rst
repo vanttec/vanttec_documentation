@@ -53,20 +53,20 @@ Arguments
      - Description
    * - ``site``
      - ``''``
-     - Name of a site file in ``usv_control/config/sites/``, without the ``.yaml`` extension (e.g., ``presa``, ``sim``, ``tests/s04_puerta_2m``). Empty: no parameter file is loaded and the node uses its defaults (automatic datum).
+     - Name of a site file in ``usv_localization/config/sites/``, without the ``.yaml`` extension (e.g., ``presa``, ``sim``, ``tests/s04_puerta_2m``). Empty: no parameter file is loaded and the node uses its defaults (automatic datum).
 
-The site file is resolved from the installed share directory of ``usv_control``, so that package must be built.
+The site file is read from the installed share directory of ``usv_localization``.
 
-.. admonition:: TODO
+.. note::
 
-   [MEJORA] ``localization_launch.py`` depends on the ``usv_control`` package to find the site files. ``localization_launch.py:14-16``
+   Site files describe a whole operating area: besides the ``localization_node`` datum, they hold the parameters of ``a_star_planner_node`` (map bounds, geofence, buoys), which are expressed in NED relative to that datum. They live in ``usv_localization``, and ``usv_control`` depends on this package to load them.
 
 
 Configuration files
 -------------------
 
 * ``config/sbg_device_uart.yaml``, loaded by the included ``sbg_launch.py``. See :doc:`usv_software_localization_sbg_config`.
-* ``usv_control/config/sites/<site>.yaml``, only when ``site`` is set.
+* ``config/sites/<site>.yaml``, only when ``site`` is set.
 
 A site file holds the parameters of several nodes (e.g., ``a_star_planner_node``). The localization node only reads its own section:
 
@@ -105,4 +105,4 @@ To check that the node is publishing:
 
 .. warning::
 
-   Only one SBG driver can communicate with the sensor at a time. Do not run this launch file together with another launch file that also starts the driver (e.g., ``mag_orientation_launch.py`` or ``usv_utils/launch/boat_launch.py``). ``boat_launch.py`` also starts ``imu_converter_node``, which publishes on ``/usv/state/pose`` and ``/usv/state/velocity``.
+   Only one SBG driver can communicate with the sensor at a time. Do not run this launch file together with another launch file that also starts the driver (e.g., ``mag_orientation_launch.py`` or ``usv_utils/launch/boat_launch.py``).

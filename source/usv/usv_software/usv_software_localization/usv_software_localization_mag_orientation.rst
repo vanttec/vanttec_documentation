@@ -15,7 +15,7 @@ Last modified by:
 Overview
 --------
 
-The magnetometer orientation node republishes the heading estimated by the EKF of the SBG ELLIPSE-2D as a single value. The node does not process magnetometer data itself: the SBG fuses the magnetometer with the inertial sensors, and the node only extracts the yaw from ``/sbg/ekf_quat`` and publishes it in :math:`[-\pi, \pi]`. It is mainly intended for environments where the GNSS signal is weak or unavailable, such as indoor pools.
+The magnetometer orientation node republishes the heading estimated by the EKF of the SBG ELLIPSE-2D as a single value. The node does not process magnetometer data itself: the SBG fuses the magnetometer with the inertial sensors, and the node only extracts the yaw from ``/sbg/ekf_quat`` and publishes it in :math:`[-\pi, \pi]`. It is intended for environments where the GNSS signal is weak or unavailable, such as indoor pools, where the position and velocity of the :doc:`localization node <usv_software_localization_node>` are not reliable.
 
 * Package: ``usv_localization``
 * Executable: ``mag_orientation``
@@ -50,8 +50,36 @@ Published topics
      - Type
      - Usage
    * - ``usv/mag_heading``
-     - ``std_msgs/Float64``
-     - Yaw angle :math:`\psi` [rad] from the SBG EKF, in :math:`[-\pi, \pi]`. Published once per received ``/sbg/ekf_quat`` message.
+     - ``usv_interfaces/Heading``
+     - Heading of the USV with the SBG status flags. Published once per received ``/sbg/ekf_quat`` message.
+
+``usv_interfaces/Heading`` fields:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 20 55
+
+   * - Field
+     - Type
+     - Description
+   * - ``header.stamp``
+     - ``builtin_interfaces/Time``
+     - Copied from the ``/sbg/ekf_quat`` message, i.e., the time the driver received the measurement.
+   * - ``header.frame_id``
+     - ``string``
+     - ``"ned"``.
+   * - ``status``
+     - ``uint8``
+     - SBG EKF solution mode (0 to 4).
+   * - ``heading_valid``
+     - ``bool``
+     - Heading error below 1°.
+   * - ``mag_ref_used``
+     - ``bool``
+     - Magnetometer used and valid in the solution for the last 3 s.
+   * - ``yaw``
+     - ``float64``
+     - Yaw angle :math:`\psi` [rad] from the SBG EKF, in :math:`[-\pi, \pi]`.
 
 
 Working Principle
@@ -80,11 +108,11 @@ Failure Behavior
    * - ``/sbg/ekf_quat`` messages stop
      - The node stops publishing. It resumes with the next message, whether its status flags are valid or not. No warning is logged.
    * - Unreliable heading: ``solution_mode < 2``, ``heading_valid`` is ``false``, or ``mag_ref_used`` is ``false``
-     - The heading is published anyway. The node logs a warning every 5 s with the solution mode and both flags.
+     - The heading is published anyway, with the flags in the message so subscribers can decide how to use it. The node also logs a warning every 5 s with the solution mode and both flags.
    * - Magnetic interference due to nearby metallic objects or magnetic fields.
      - With ``magnetometerRejectMode: 1``, the SBG rejects magnetometer measurements that are inconsistent with its current estimate, and ``mag_ref_used`` becomes ``false``. The heading is then propagated by integrating the gyroscope and drifts over time.
 
-The status conditions mean:
+These conditions correspond to the ``status``, ``heading_valid`` and ``mag_ref_used`` fields of the message:
 
 * ``solution_mode >= 2``: the EKF runs at least in AHRS mode (``2``), meaning a heading reference is available and the full orientation is estimated.
 * ``heading_valid``: the estimated heading error is below 1°.
@@ -126,6 +154,8 @@ Verification
 
       ros2 topic echo /usv/mag_heading
 
+   The ``stamp`` must change in every message, and the flags must be consistent with the conditions in `Failure Behavior`_.
+
 3. Check the convention by pointing the bow in each direction. Use a compass set to magnetic north, since the SBG measures magnetic heading.
 
    .. list-table::
@@ -150,11 +180,6 @@ Known Limitations
 -----------------
 
 * **Magnetic north.** With the magnetometer as heading source, the heading is referenced to magnetic north, not true north. The difference is the local magnetic declination.
-* **No timestamp.** ``std_msgs/Float64`` has no header, so subscribers cannot know when the heading was measured.
 * **Discontinuity at** :math:`\pm\pi`. When the bow points south, the value jumps between :math:`\pi` and :math:`-\pi`. Angle errors computed from this value must be wrapped, e.g., with :math:`\operatorname{atan2}(\sin e, \cos e)`.
 * **External distortions.** The magnetometer calibration does not compensate sources that do not move with the USV, such as the steel structure of a pool (see :ref:`Magnetometer <sbg-config-magnetometer>`).
 * **Yaw only.** Roll and pitch are computed but discarded.
-
-.. admonition:: TODO
-
-   [MEJORA] Publish the heading in a message with a ``std_msgs/Header``, using the stamp of the ``/sbg/ekf_quat`` message and a ``frame_id``, so subscribers know when the heading was measured. ``std_msgs`` has no stamped ``Float64``, so this requires a custom message (e.g., in ``usv_interfaces``). ``mag_orientation.cpp:46-48``

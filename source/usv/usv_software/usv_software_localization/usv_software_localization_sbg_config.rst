@@ -93,9 +93,7 @@ Driver and odometry
 
    ``odometry`` refers to the ROS ``nav_msgs/Odometry`` output computed from the EKF. It is unrelated to the physical odometer configured in :ref:`sbg-config-odom`.
 
-.. admonition:: TODO
-
-   [VERIFICAR] With ``publishTf: true``, the driver broadcasts ``odom`` → ``base_link``. Confirm that no other node publishes the same transform.
+With ``publishTf: true``, the driver broadcasts ``odom`` → ``base_link`` on ``/tf``. In the dam test rosbag (Nov 13, 2026), this was the only transform on ``/tf`` and no other node published it.
 
 
 .. _sbg-config-uart:
@@ -192,13 +190,15 @@ Defines how the sensor axes are mounted relative to the vehicle axes.
      - Residual misalignment after the axis alignment [rad].
    * - ``leverArmX`` / ``leverArmY`` / ``leverArmZ``
      - ``0.0``
-     - Lever arm associated with the IMU alignment [m], expressed in the sensor axes after alignment.
+     - Primary lever arm [m]: signed distance from the IMU to the center of rotation of the vehicle, expressed in the vehicle frame (sensor axes once the alignment is applied).
 
 Axis direction values: ``0`` forward, ``1`` backward, ``2`` left, ``3`` right, ``4`` up, ``5`` down. **Hardware dependent:** the values must be updated if the sensor is mounted with a different orientation.
 
+SBG recommends measuring the primary lever arm within 5 cm. With ``0.0``, the IMU is assumed to be at the center of rotation of the USV. **Hardware dependent.**
+
 .. admonition:: TODO
 
-   [VERIFICAR] Confirm in the SBG documentation which point ``imuAlignementLeverArm.leverArm*`` refers to, and whether it must be set for the USV. ``sbg_device_uart.yaml:95-99``
+   [FALTA] Measure the lever arm from the SBG to the center of rotation of the USV. ``sbg_device_uart.yaml:95-99``
 
 
 .. _sbg-config-aiding:
@@ -307,9 +307,7 @@ GNSS
 
 With these lever arms, the baseline between antennas is approximately 1.17 m. SBG recommends a baseline of at least 2 m for dual-antenna heading.
 
-.. admonition:: TODO
-
-   [VERIFICAR] ``primaryLeverArmX: -0.27`` differs from the value measured in sbgCenter (X = 1.06 m), and both Z components are ``0.0``. Measure the lever arms on the USV. ``sbg_device_uart.yaml:171-184``
+The lever arms in this file are the values measured on the USV. Both antennas are mounted at the same height as the sensor, so both Z components are ``0.0``. Because ``confWithRos`` is ``true``, the driver writes these values to the sensor at startup, overriding any older value stored through sbgCenter.
 
 
 .. _sbg-config-odom:

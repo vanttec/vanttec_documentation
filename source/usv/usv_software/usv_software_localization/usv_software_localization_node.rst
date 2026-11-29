@@ -147,7 +147,7 @@ Datum
 
 The origin of the local NED frame (datum) is defined in one of two ways:
 
-* **Automatic** (``use_fixed_datum: false``): the node averages the first ``origin_samples`` fixes with ``solution_mode == 4`` and ``position_valid``. Nothing is published until the datum is set. The resulting values are printed to the console.
+* **Automatic** (``use_fixed_datum: false``): the node averages the first ``origin_samples`` fixes with ``solution_mode == 4`` and ``position_valid``. Until the datum is set, :math:`x` and :math:`y` are published as ``0.0`` with ``position_valid: false`` (see `Failure Behavior`_). The resulting values are printed to the console.
 * **Fixed** (``use_fixed_datum: true``): the datum is read from ``datum_lat`` and ``datum_lon``. The local map is identical across runs, so waypoints, buoys and geofences defined in NED remain valid.
 
 Geodetic to NED conversion
@@ -205,18 +205,14 @@ Invalid data never blocks the publication. The node only stops publishing when i
      - ``usv/loc`` and ``usv/state/pose`` are published. ``usv/state/velocity`` is not. No warning is logged.
    * - Status flags invalid (``solution_mode != 4`` or a validity flag ``false``)
      - All topics are published. Warning every 5 s with the mode and the flags.
-   * - No GNSS, automatic datum
-     - The datum is never set and nothing is published. No warning is logged.
+   * - No GNSS, automatic datum (or datum not set yet)
+     - All topics are published. :math:`x` and :math:`y` are ``0.0`` and ``position_valid`` is ``false`` until the datum is set. Warning every 5 s: ``Esperando datum (N/M muestras)``. Without GNSS the datum is never set. The yaw is usable if ``heading_valid`` is ``true``.
    * - No GNSS, fixed datum
      - All topics are published. :math:`x, y` come from the EKF latitude and longitude without a GNSS fix (``position_valid: false``). The yaw is usable if ``heading_valid`` is ``true``.
 
-.. admonition:: TODO
+.. important::
 
-   [BUG] With the automatic datum and no GNSS (indoor operation), the node stays silent: ``nav_callback`` returns before publishing until a fix with ``solution_mode == 4`` arrives. The node should publish attitude even without a datum. ``localization_node.cpp:140-153``
-
-.. admonition:: TODO
-
-   [MEJORA] There is no warning while waiting for the automatic datum, so a silent node is indistinguishable from a node with no input. ``localization_node.cpp:140-153``
+   The localization node is meant for outdoor operation with GNSS (``solution_mode == 4``). Indoors (e.g., pool tests), the SBG runs in AHRS mode: the node keeps publishing, but the position is meaningless (``0.0`` with the automatic datum, drifting with a fixed datum) and the velocity drifts, because there is no absolute position reference. Only the attitude is reliable. For indoor operation, prefer the :doc:`magnetometer orientation node <usv_software_localization_mag_orientation>` for the heading.
 
 
 Usage
@@ -253,11 +249,7 @@ Verification
 Known Limitations
 -----------------
 
-* **Full navigation required for the automatic datum.** The automatic datum requires ``solution_mode == 4``. In AHRS mode (e.g., indoor operation without GNSS) the node publishes nothing unless a fixed datum is used (see `Failure Behavior`_).
+* **Outdoor use only.** Without GNSS (AHRS mode), the node runs but only the attitude is reliable: the position is ``0.0`` (automatic datum) or drifts (fixed datum), and the velocity drifts. Use the :doc:`magnetometer orientation node <usv_software_localization_mag_orientation>` indoors.
 * **No timeout on the inputs.** If a topic stops, the node keeps using the last received value without warning.
 * **Flat-Earth approximation.** The projection error grows with distance from the datum. It is negligible for the operating areas of the USV (hundreds of meters).
 * **Timestamp.** ``header.stamp`` is the reception time at the node, not the measurement time.
-
-.. admonition:: TODO
-
-   [VERIFICAR] ``usv_control/launch/sbg_launch.py`` (included by ``usv_utils/launch/boat_launch.py``) starts ``imu_converter_node``, which also publishes ``/usv/state/pose`` and ``/usv/state/velocity``. Running both launches at the same time results in two publishers on the same topics and two SBG drivers.

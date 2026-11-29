@@ -50,6 +50,9 @@ Contents
    * - Config
      - ``config/sbg_device_uart.yaml``
      - :doc:`usv_software_localization_sbg_config`
+   * - Config
+     - ``config/sites/`` (site files, shared with ``usv_control``)
+     - :doc:`usv_software_localization_launch_localization`
    * - Launch / Config
      - ``launch/fast_lio_launch.py``, ``launch/lio_sam_launch.py``, ``launch/lio_sam_velodyne_sbg_launch.py``, ``config/params.yaml``, ``config/velodyne.yaml``
      - Not documented yet (LiDAR-inertial odometry, not in use).
@@ -93,14 +96,11 @@ Dependencies actually used by the code of the package:
    * - ``usv_interfaces``
      - ``localization`` (``UsvLoc``)
      - Build and run
-   * - ``usv_control``
-     - ``localization_launch.py`` (site files in ``config/sites/``)
-     - Run, only with the ``site`` argument
    * - ``ros2launch``
      - All launch files
      - Run
 
-``sbg_driver`` is built from the submodule in ``src/deps/sbg_ros2_driver``. ``usv_interfaces`` and ``usv_control`` are packages of the same repository.
+``sbg_driver`` is built from the submodule in ``src/deps/sbg_ros2_driver``. ``usv_interfaces`` is a package of the same repository.
 
 Declaration
 ***********
@@ -127,4 +127,4 @@ From the root of the workspace, build the package together with the packages it 
 
 .. note::
 
-   ``--packages-up-to`` only follows the dependencies declared in ``package.xml``. Because ``usv_control`` is declared as ``exec_depend``, it is built as well.
+   ``--packages-up-to`` only follows the dependencies declared in ``package.xml``.
