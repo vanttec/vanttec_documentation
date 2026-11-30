@@ -122,10 +122,6 @@ Serial port
 
    ``baudRate`` is not written to the sensor (see :ref:`sbg-config-confwithros`). If it does not match the sensor configuration, the driver cannot communicate with it. The sensor baud rate is changed in sbgCenter.
 
-.. admonition:: TODO
-
-   [VERIFICAR] The sensor was previously configured at 115200 baud. Confirm its current baud rate against ``baudRate: 921600``. ``sbg_device_uart.yaml:32``
-
 
 .. _sbg-config-sensor:
 
@@ -228,10 +224,6 @@ Declares where each aiding source is connected.
      - ``0``
      - Odometer disabled.
 
-.. admonition:: TODO
-
-   [VERIFICAR] In previous tests, ``gnss1ModulePortAssignment`` could not be changed from the driver with firmware 2.7 and had to be set in sbgCenter. Check the driver log at startup for ``Configuration ... is not available``. ``usv_control/config/sbg_device.yaml`` sets the same parameter to ``255``.
-
 
 .. _sbg-config-magnetometer:
 
@@ -267,7 +259,7 @@ The calibration is stored in the sensor and persists across power cycles. ``conf
 
 .. admonition:: TODO
 
-   [BUG] ``sbg_device_mag`` dereferences an uninitialized ``rclcpp::Node::SharedPtr`` and crashes at startup. ``deps/sbg_ros2_driver/src/main_mag.cpp:8``
+   [BUG] ``sbg_device_mag`` dereferences an uninitialized ``rclcpp::Node::SharedPtr`` and crashes at startup (driver 3.1.0). It is fixed upstream since 3.2.0; updating the driver is planned in a dedicated branch. Until then, calibrate with ``ellipseOnboardMagCalib`` from ``deps/sbgECom`` (built with ``-DBUILD_EXAMPLES=ON``), with the driver stopped: ``ellipseOnboardMagCalib /dev/ttyIMU 921600``. ``deps/sbg_ros2_driver/src/main_mag.cpp:8``
 
 .. note::
 
@@ -288,7 +280,7 @@ GNSS
      - Description
    * - ``gnss_model_id``
      - ``107``
-     - Internal GNSS of the ELLIPSE-D. ``101`` is meant for the ELLIPSE-N and must not be used.
+     - Must be ``101`` (``SBG_ECOM_GNSS_MODEL_INTERNAL``, internal GNSS of the ELLIPSE-N and ELLIPSE-D). ``107`` is reserved in sbgECom and is not applied: the sensor still reports ``101``. See the TODO below.
    * - ``primaryLeverArmX/Y/Z``
      - ``-0.27`` / ``0.42`` / ``0.0``
      - Position of the primary antenna relative to the sensor, in the sensor axes [m]. **Hardware dependent.**
@@ -305,9 +297,14 @@ GNSS
      - ``1``
      - GNSS position, velocity and true heading are rejected when inconsistent with the current estimate.
 
-With these lever arms, the baseline between antennas is approximately 1.17 m. SBG recommends a baseline of at least 2 m for dual-antenna heading.
+With these lever arms, the baseline between antennas is approximately 1.17 m. The ELLIPSE-D (hardware rev 2) specifies a true heading accuracy of 0.15° with a 1 m baseline and 0.1° with a 2 m baseline (see :doc:`usv_software_localization_references`).
 
 The lever arms in this file are the values measured on the USV. Both antennas are mounted at the same height as the sensor, so both Z components are ``0.0``. Because ``confWithRos`` is ``true``, the driver writes these values to the sensor at startup, overriding any older value stored through sbgCenter.
+
+
+.. admonition:: TODO
+
+   [VERIFICAR] ``gnss_model_id`` and ``secondaryLeverMode`` are not applied to the sensor. sbgCenter reports GNSS model ``101`` and dual antenna mode "Rough lever arm", while this file sets ``107`` and ``4``. In ``deps/sbgECom``, ``107`` is ``RESERVED_02`` and ``4`` is ``DUAL_PRECISE``, so only the model ID is wrong. When the sensor rejects a write with ``SBG_INVALID_PARAMETER``, the driver only logs ``Configuration ... is not available for the connected device`` and keeps running. With the sensor connected: (1) set ``gnss_model_id: 101``, (2) launch the driver and check whether ``Gnss level arms`` is ``updated on the device`` or ``not available``, and whether ``Settings saved and device rebooted`` appears on every launch, (3) close the driver and confirm in sbgCenter model ``101`` and the dual antenna mode, (4) if HDT still reports ``Insufficient Obs.``, inspect the secondary antenna and its cable. ``sbg_device_uart.yaml:168,191``
 
 
 .. _sbg-config-odom:
