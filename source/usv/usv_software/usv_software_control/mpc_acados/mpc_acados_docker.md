@@ -1,6 +1,8 @@
 # Laptop with Docker
 
 > Author: Pedro Librado
+>
+> Last modified by: Pedro Librado, unknown date
 
 This guide tells you how to install acados and compile `mpc_node` on a laptop that runs ROS in the `vanttec-dev` Docker container. You do all the steps in the container, because ROS 2 Humble is installed in the container and not on the laptop. Read [Installing acados for the MPC](mpc_acados.md) first. That page explains the parts of the system and the test status of this guide.
 
