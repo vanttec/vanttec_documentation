@@ -1,0 +1,12 @@
+/* Wrap text inside Read the Docs tables instead of forcing horizontal scroll */
+.wy-table-responsive table td,
+.wy-table-responsive table th {
+    white-space: normal !important;
+}
+
+/* Allow long ROS 2 topics, message types, and paths inside code spans to break cleanly */
+.wy-table-responsive table code.literal {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}

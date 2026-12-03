@@ -1,6 +1,13 @@
 Control
 =========
 
+Author:
+  * Mauricio Caballero
+
+Last modified by:
+  * Mauricio Caballero, 2026-12-01
+
+
 The USV is an excellent platform for the study of control theory. 
 Naval control is largely a novel field of study with diverse applications and unique challenges. 
 These challenges are largely derived from the substantial disturbances introduced by wind and waves, alongside the lack of odometry and non-moving references. 
