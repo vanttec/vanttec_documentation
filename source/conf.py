@@ -19,7 +19,7 @@ import sphinx_rtd_theme
 # -- Project information -----------------------------------------------------
 
 project = 'VantTec Documentation'
-copyright = '2022-2026, VantTec'
+copyright = '2026, VantTec'
 author = 'VantTec'
 
 # The full version, including alpha/beta/rc tags

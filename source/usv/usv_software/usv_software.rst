@@ -1,8 +1,9 @@
 USV Software
 ============
 .. toctree::
-   :maxdepth: 4
-   :caption: Software departments
+   :maxdepth: 2
+   :caption: Contents
+   :includehidden:
    
    usv_software_comms
    usv_software_control
