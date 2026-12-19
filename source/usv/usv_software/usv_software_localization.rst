@@ -17,6 +17,8 @@ The localization stack of the USV is built around the SBG ELLIPSE-2D, an IMU wit
 * :doc:`Legacy: Setting up ELLIPSE-2D with RTK <usv_software_localization/usv_software_localization_legacy_ellipse_setup>`: previous sensor setup guide.
 
 .. toctree::
+   :maxdepth: 2
+   :caption: Sections
    :hidden:
 
    ./usv_software_localization/usv_software_localization_package

@@ -17,6 +17,7 @@ Beyond competitions, the project has significantly contributed to scientific res
 .. toctree::
    :maxdepth: 3
    :caption: USV Documentation
+   :includehidden:
 
    ./usv/usv_mechanics
    ./usv/usv_software/usv_software

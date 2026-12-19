@@ -1,14 +1,25 @@
 # Camera and LiDAR calibration
 
-> Author: Pedro Librado
->
-> Last modified by: Pedro Librado, unknown date
+```{eval-rst}
+Author:
+  * Pedro Librado
+
+Last modified by:
+  * Pedro Librado, 2026-12-14
+```
 
 This page tells you how to calibrate the USB webcam (Logitech C920) and the
-Velodyne VLP-16 LiDAR of the USV. It also tells you how to find and repair the
-usual problems. The scripts and the configuration files are in the
-[visionsystemx](https://github.com/vanttec/visionsystemx) repository. The text
-uses ASD-STE100 (Simplified Technical English).
+Velodyne VLP-16 LiDAR of the USV. It also tells you how to make sure that the
+calibration is still good before a run, and how to repair the usual problems. The scripts and
+the configuration files are in the
+[visionsystemx](https://github.com/vanttec/visionsystemx) repository.
+
+```{admonition} Before a run
+:class: tip
+
+If you only need to make sure that the calibration is still good, go to
+{ref}`calib-quick-test`. It takes approximately 5 minutes.
+```
 
 ```{contents}
 :local:
@@ -17,53 +28,108 @@ uses ASD-STE100 (Simplified Technical English).
 
 ---
 
-## 1. Purpose
+(calib-which)=
+## 1. Which procedure you need
+
+Find your situation in the table. Then do the procedures in the order of the
+letters.
+
+| Situation | Procedures | Time |
+|---|---|---|
+| Before each test day or competition run | G | 5 minutes |
+| The camera or the LiDAR moved on the mount | A, B, C, D, E, F | 2 hours |
+| You installed a new mount | A, B, C, D, E, F | 2 hours |
+| You replaced the camera, or you changed its resolution | A, B, C, D, E, F | 2 hours |
+| You did Procedure A again with the same camera, and nothing moved | D with the old point pair file, then F | 15 minutes |
+| The mount moved on the boat, but the camera and the LiDAR stayed on the mount | E, F | 15 minutes |
+| Procedure G failed | {ref}`calib-troubleshooting`, then the procedure that the symptom points to | Varies |
+
+The procedures are:
+
+1. {ref}`calib-proc-a`
+2. {ref}`calib-proc-b`
+3. {ref}`calib-proc-c`
+4. {ref}`calib-proc-d`
+5. {ref}`calib-proc-e`
+6. {ref}`calib-proc-f`
+7. {ref}`calib-quick-test`
+
+---
+
+## 2. Purpose
 
 The boat does not use the ZED camera now. It uses a USB webcam for the image
-and the VLP-16 for the distance. The software must know two sets of values:
+and the VLP-16 for the distance. The software must know three sets of values:
 
 | Set | What it is | File |
 |---|---|---|
 | Intrinsic values | The lens values of the camera: focal length (fx, fy), center point (cx, cy) and distortion | `config/webcam_calibration.yaml` and the `camera` section of `config/fusion.yaml` |
-| Extrinsic values | The position and the rotation of the LiDAR relative to the camera (a 4 × 4 matrix) | `extrinsic_matrix` in `config/fusion.yaml` |
+| Extrinsic values | The position and the rotation of the LiDAR relative to the camera, as a 4 × 4 matrix | `extrinsic_matrix` in `config/fusion.yaml` |
+| Camera position on the boat | The position of the camera lens relative to the SBG, the reference point of the boat | `boat.camera_position` in `config/fusion.yaml` |
 
+```{important}
 Do the intrinsic calibration first. The extrinsic calibration uses the
 intrinsic values.
+```
 
-**CAUTION:** The calibration is correct only while the camera and the LiDAR
-stay in the same position on their mount. If one of them moves, do the two
-calibrations again. A clip mount can move the camera. Attach the camera with a
-screw or with glue, and put a mark on its position.
+```{caution}
+If the camera or the LiDAR moves on the mount, do the calibrations again
+({ref}`calib-which`). The old values then put each buoy in the wrong position.
 
-**CAUTION:** Use the same camera, the same resolution (1280 × 720) and the
-same focus as on the boat. A different focus changes the focal length.
+A clip mount can move the camera. Attach the camera with a screw or with glue.
+Then put a mark on its position.
+```
+
+```{caution}
+Use the same camera, the same resolution (1280 × 720) and the same focus as on
+the boat. A different focus changes the focal length.
+```
 
 ---
 
-## 2. How the system uses the calibration
+## 3. How the system uses the calibration
 
 `launch/vision.launch.py` starts these nodes:
 
 | Node | Function |
 |---|---|
 | `usb_cam` | Reads the webcam. Publishes `/bebblebrox/video` and `/bebblebrox/video/camera_info`. Reads the intrinsic values from `camera_info_url` |
-| Focus lock (`v4l2-ctl`) | 3 s after `usb_cam` starts, it stops the autofocus and sets the focus to infinity |
+| Focus lock (`v4l2-ctl`) | Starts 3 s after `usb_cam`. Stops the autofocus and sets the focus to infinity |
 | Velodyne driver | Publishes `/velodyne_points` |
 | `yolo` | Finds objects in the image. Publishes `/yolo/detections` |
-| `lidar_bbox_range` | Puts the LiDAR points into the image with the extrinsic values. Gives the distance of each detection on `/bebblebrox/objects/yolo`. Publishes a test image on `/bebblebrox/debug/frustum` |
+| `lidar_bbox_range` | Puts the LiDAR points into the image with the extrinsic values. Gives the position of each detection on `/bebblebrox/objects/yolo`. Can publish a test image on `/bebblebrox/debug/frustum` |
 
-The calibration tools are in `scripts/`:
+`lidar_bbox_range` gives the position of each object from the SBG, not from
+the camera. The `x` value is forward and the `y` value is to the right, in
+meters. The node adds `boat.camera_position` to the distance from the camera.
+
+```{important}
+For a buoy straight ahead, `x` is the distance from the lens plus 0.74 m. Use
+this rule each time that you compare `x` with a tape measure.
+```
+
+`lidar_bbox_range` also reads `/usv/state/pose` from `usv_localization`. The
+node uses the pose to correct the LiDAR points for the boat motion. Without
+the pose, the node still works. But the positions are less correct while the
+boat turns.
+
+```{seealso}
+The Localization pages describe `/usv/state/pose` and the SBG.
+```
+
+The calibration tools are in `scripts/`. A point pair is one board center in
+the LiDAR cloud and the same point in the photo.
 
 | Script | Function |
 |---|---|
-| `collect_calib_pairs.py` | You click the board in rviz and in the photo. The script calculates the board center from the LiDAR rings and writes one point pair per click |
-| `calibrate_lidar_camera.py` | Calculates the extrinsic matrix from the point pairs (OpenCV `solvePnP`) |
+| `collect_calib_pairs.py` | You click the board in rviz and in the photo. The script calculates the board center from the LiDAR rings. It writes one point pair for each click |
+| `calibrate_lidar_camera.py` | Calculates the extrinsic matrix from the point pairs with OpenCV `solvePnP` |
 
 ---
 
-## 3. Equipment and software
+## 4. Equipment and software
 
-### 3.1 Equipment
+### 4.1 Equipment
 
 - The camera and the LiDAR, attached to their final mount.
 - The VLP-16 interface box and its power supply (9–18 V DC).
@@ -75,54 +141,67 @@ The calibration tools are in `scripts/`:
 - A tape measure.
 - A second person to hold the board.
 
-### 3.2 Software
+### 4.2 Software
 
-You can use the Jetson or a laptop. A laptop is easier: rviz is faster and you
-can do Procedure C at home with the bag.
+You can use the Jetson or a laptop. A laptop is easier, because rviz is
+faster. You can also do Procedure C at home with the recorded data.
 
-Use ROS 2 Humble (native or in a container) with these packages:
+Install ROS 2 Humble (native or in a container) and these packages:
 
-```bash
+```{code-block} bash
+:caption: On the computer or in the container
+
 sudo apt install ros-humble-velodyne ros-humble-usb-cam ros-humble-image-transport-plugins ros-humble-camera-calibration v4l-utils
 ```
 
-If you use the team dev container, add these packages to the `Dockerfile` as a
-separate `RUN apt-get install` layer at the end. Then the packages stay in
-the image when you make the container again.
+```{tip}
+If you use the team dev container, add these packages to the `Dockerfile`.
+Put them in a separate `RUN apt-get install` layer at the end. Then the
+packages stay in the image when you make the container again.
+```
 
-In this document, `$WS` is your ROS 2 workspace root (in the dev container it
-is `/ws`), and `$VSX` is `$WS/src/vanttec_usv/src/visionsystemx`.
+In this page, `$WS` is the root of your ROS 2 workspace. In the dev container,
+`$WS` is `/ws`. `$VSX` is `$WS/src/vanttec_usv/src/visionsystemx`.
 
 ---
 
-## 4. One-time setup
+## 5. One-time setup
 
-### 4.1 Python environment
+(calib-python)=
+### 5.1 Python environment
 
-**NOTE:** Some environments have NumPy 2 and an OpenCV without window
-support. The ZED container and the Jetson have this problem. ROS Humble
-(`cv_bridge`) needs NumPy 1, and the calibration tools need windows.
+Some environments have NumPy 2 and an OpenCV without window support. The ZED
+container and the Jetson have this problem. ROS Humble (`cv_bridge`) needs
+NumPy 1, and the calibration tools need windows.
 
-1. Make sure that the next command shows NumPy 1.x and an OpenCV that opens
-   windows:
+1. Run this command. Make sure that it shows NumPy 1.x and an OpenCV that
+   opens windows:
 
    ```bash
    PYTHONPATH=/usr/lib/python3/dist-packages:$PYTHONPATH python3 -c "import numpy, cv2; print(numpy.__version__, cv2.__version__)"
    ```
 
-2. In this document, the commands that need windows or `cv_bridge` start with
-   `PYTHONPATH=/usr/lib/python3/dist-packages:$PYTHONPATH`. Do not set this
-   value for all the system. Other tools (for example `pyzed`) need NumPy 2.
+2. Put `PYTHONPATH=/usr/lib/python3/dist-packages:$PYTHONPATH` before each
+   command that needs windows or `cv_bridge`. The commands in this page
+   already have it.
 
-3. If you use SSH, connect with `ssh -Y`. Do this for each terminal that opens
-   a window. Make sure that `echo $DISPLAY` shows a value.
+3. If you use SSH, connect with `ssh -Y` in each terminal that opens a window.
+   Make sure that `echo $DISPLAY` shows a value.
 
-### 4.2 Network for the VLP-16
+```{warning}
+Do not set this `PYTHONPATH` for all the system. Other tools, for example
+`pyzed`, need NumPy 2 and stop working with it.
+```
+
+(calib-network)=
+### 5.2 Network for the VLP-16
 
 The VLP-16 has the address `192.168.1.201`. It sends its data to all the
 computers on the network (`255.255.255.255`, UDP port 2368).
 
-Do these steps on the host computer, not in a container:
+```{important}
+Do these steps on the host computer, not in a container.
+```
 
 1. Find the name of the Ethernet port:
 
@@ -137,31 +216,35 @@ Do these steps on the host computer, not in a container:
    sudo nmcli con add type ethernet ifname enp130s0 con-name velodyne ipv4.method manual ipv4.addresses 192.168.1.100/24 ipv6.method ignore
    ```
 
+3. Turn on the profile:
+
    ```bash
    sudo nmcli con up velodyne
    ```
 
-   **NOTE:** Do not use `ip addr add`. NetworkManager removes a manual
-   address after some time.
-
-3. If the firewall (`ufw`) is on, open it for the port:
+4. If the firewall (`ufw`) is on, open it for the port:
 
    ```bash
    sudo ufw allow in on enp130s0
    ```
 
-4. Make sure that LiDAR packets arrive. You must see 3 lines from
+5. Make sure that LiDAR packets arrive. You must see 3 lines from
    `192.168.1.201`:
 
    ```bash
    sudo tcpdump -i enp130s0 -n -c 3 udp port 2368
    ```
 
-### 4.3 ROS isolation
+```{warning}
+Do not use `ip addr add` for the address. NetworkManager removes a manual
+address after some time, and the LiDAR data stops.
+```
+
+### 5.3 ROS isolation
 
 If the Jetson and your computer are on the same network with the same
-`ROS_DOMAIN_ID`, the topics of the two computers mix. In each terminal of
-your computer, do this command:
+`ROS_DOMAIN_ID`, the topics of the two computers mix. Run this command in each
+terminal of your computer:
 
 ```bash
 export ROS_LOCALHOST_ONLY=1
@@ -169,93 +252,123 @@ export ROS_LOCALHOST_ONLY=1
 
 ---
 
-## 5. Procedure A: intrinsic calibration
+(calib-proc-a)=
+## 6. Procedure A: intrinsic calibration
 
-Time: approximately 15 minutes.
+```{admonition} At a glance
+:class: note
 
-### 5.1 Start the camera
+- Time: approximately 15 minutes.
+- You need: the camera and the checkerboard.
+- Result: `config/webcam_calibration.yaml` and the `camera` section of
+  `config/fusion.yaml`.
+```
 
-1. Find the device of the webcam. Laptops have more cameras (for example an
-   infrared camera):
+(calib-start-camera)=
+### 6.1 Start the camera
+
+1. Find the device of the webcam. Laptops have more cameras, for example an
+   infrared camera:
 
    ```bash
    v4l2-ctl --list-devices
    ```
 
-   Use the first `/dev/videoN` under the C920 name. In the next steps, this
-   document uses `/dev/video4`.
+   Use the first `/dev/videoN` under the C920 name. This page uses
+   `/dev/video4` as the example.
 
 2. Start the camera:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 1
+
    ros2 run usb_cam usb_cam_node_exe --ros-args -p video_device:=/dev/video4 -p pixel_format:=mjpeg2rgb -p image_width:=1280 -p image_height:=720 -p framerate:=30.0 -r image_raw:=/bebblebrox/video
    ```
 
-   **NOTE:** The warning `Camera calibration file ... not found` is normal
-   here.
+   The warning `Camera calibration file ... not found` is normal here.
 
-3. In a second terminal, stop the autofocus. Do the two commands in this
-   sequence:
+3. Stop the autofocus:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 2
+
    v4l2-ctl -d /dev/video4 -c focus_automatic_continuous=0
    ```
 
-   ```bash
+4. Set the focus to infinity:
+
+   ```{code-block} bash
+   :caption: Terminal 2
+
    v4l2-ctl -d /dev/video4 -c focus_absolute=0
    ```
 
-4. Make sure that the two values are 0:
+5. Make sure that the two values are 0:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 2
+
    v4l2-ctl -d /dev/video4 -l | grep focus
    ```
 
-**CAUTION:** The camera starts with autofocus each time that you connect it.
-Do steps 3 and 4 again after each connection.
+```{caution}
+The camera starts with autofocus each time that you connect it. Do steps 3 to
+5 again after each connection. If you do not, the focal length is wrong.
+```
 
-### 5.2 Calibrate
+### 6.2 Calibrate
 
 1. Count the inner corners of the checkerboard. An inner corner is a point
    where four squares touch. A board with 6 × 8 squares has 5 × 7 inner
    corners.
 
-2. Start the calibrator. Use your inner corners for `--size` and the square
+2. Start the calibrator. Use your inner corners for `--size`. Use the square
    side in meters for `--square`:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 2
+
    PYTHONPATH=/usr/lib/python3/dist-packages:$PYTHONPATH ros2 run camera_calibration cameracalibrator --size 5x7 --square 0.028 --ros-args -r image:=/bebblebrox/video
    ```
 
-3. Set the slider "Camera type" to **0 (pinhole)**.
+3. Set the slider "Camera type" to 0 (pinhole).
 
-4. Hold the board 1.5–3 m from the camera. The focus is at infinity, thus a
-   near board is not clear.
+4. Hold the board 1.5–3 m from the camera. The focus is at infinity, so a near
+   board is blurry.
 
 5. Move the board slowly to all areas of the image: the corners, the edges
-   and the center. Turn it to the left, to the right, up and down. Move it
-   near and far.
+   and the center.
+
+6. Turn the board to the left, to the right, up and down. Move it near and
+   far.
 
    When the calibrator finds the board, it shows colored lines on the
    corners. The bars X, Y, Size and Skew become longer.
 
-6. Stop at 40–60 samples. When the four bars are green, click
-   **CALIBRATE** one time.
+7. Stop at 40–60 samples. When the four bars are green, click CALIBRATE one
+   time.
 
-   **NOTE:** The window does not respond during the calculation. This is
-   normal. Do not click again. The calculation is complete when the terminal
-   shows `D = ...` and `K = ...`.
+   ```{note}
+   The window does not respond during the calculation. This is normal. Do
+   not click again. The calculation is complete when the terminal shows
+   `D = ...` and `K = ...`.
+   ```
 
-7. Click **SAVE** one time. Click **COMMIT** never.
+8. Click SAVE one time.
 
-8. In the same terminal environment (for example, in the container), extract
-   the result:
+   ```{warning}
+   Do not click COMMIT. It sends the values to `usb_cam`, and `usb_cam` can
+   write them over a calibration file.
+   ```
+
+9. Extract the result. Run the command in the same environment as the
+   calibrator, for example in the container:
 
    ```bash
    cd /tmp && tar xzf calibrationdata.tar.gz ost.yaml && cat ost.yaml
    ```
 
-### 5.3 Check and install the result
+### 6.3 Install the result
 
 1. Make sure that the values are correct:
 
@@ -265,167 +378,218 @@ Do steps 3 and 4 again after each connection.
    | fx and fy | Difference less than 2 % |
    | cx, cy | Near 640, 360 |
 
-2. Copy the file into the package and set the camera name that `usb_cam`
-   uses:
+2. Copy the file into the package. The `sed` command sets the camera name
+   that `usb_cam` uses:
 
    ```bash
    cp /tmp/ost.yaml $VSX/config/webcam_calibration.yaml && sed -i 's/^camera_name: .*/camera_name: default_cam/' $VSX/config/webcam_calibration.yaml
    ```
 
-3. Copy `camera_matrix` and `distortion_coefficients` into the `camera`
-   section of `config/fusion.yaml` (`camera_matrix` and `dist_coeffs`).
+3. Copy `camera_matrix` into `camera_matrix` in the `camera` section of
+   `config/fusion.yaml`.
+
+4. Copy `distortion_coefficients` into `dist_coeffs` in the same section.
 
 ---
 
-## 6. Procedure B: record the calibration bag
+(calib-proc-b)=
+## 7. Procedure B: record the calibration data
 
-Time: approximately 20 minutes. This is the only procedure that needs the
-equipment.
+A ROS bag is a file that records ROS topics. In this procedure, you record a
+bag of the LiDAR and the camera while a person holds the board.
 
-### 6.1 Start the sensors
+```{admonition} At a glance
+:class: note
 
-1. Do the network check (section 4.2, step 4).
+- Time: approximately 20 minutes.
+- You need: all the equipment in section 4.1 and a second person.
+- Result: the bag `$WS/calib_bag`.
+```
 
-2. Terminal 1, start the LiDAR:
+(calib-start-sensors)=
+### 7.1 Start the sensors
 
-   ```bash
+1. Make sure that LiDAR packets arrive ({ref}`calib-network`, step 5).
+
+2. Start the LiDAR:
+
+   ```{code-block} bash
+   :caption: Terminal 1
+
    ros2 launch velodyne velodyne-all-nodes-VLP16-launch.py
    ```
 
-3. Terminal 2, start the camera (section 5.1, step 2).
+3. Start the camera in terminal 2 ({ref}`calib-start-camera`, step 2).
 
-4. Terminal 3, lock the focus (section 5.1, steps 3 and 4).
+4. Lock the focus in terminal 3 ({ref}`calib-start-camera`, steps 3 to 5).
 
-5. Terminal 3, record a 5 s test bag:
+5. Record a 5 s test bag:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 3
+
    cd /tmp && rm -rf prueba && timeout -s INT 5 ros2 bag record /velodyne_points /image_raw/compressed -o prueba; ros2 bag info prueba | grep Count; rm -rf prueba
    ```
 
-   The two topics must have a count more than 0. If `/velodyne_points` is 0,
-   do not continue. Refer to section 10.4.
+   The two topics must have a count more than 0.
 
-   **NOTE:** The counts are less than 5 s × the rate, because the recorder
-   needs approximately 3 s to find the topics.
+```{warning}
+If `/velodyne_points` has a count of 0, do not continue. The calibration bag
+will have no LiDAR data. Go to {ref}`calib-ts-lidar`.
+```
 
-   **NOTE:** Do not use `ros2 topic hz` for the point cloud. It shows a rate
-   that is too low.
+```{note}
+The counts are less than 5 s × the rate. The recorder needs approximately 3 s
+to find the topics. Do not use `ros2 topic hz` for the point cloud, because
+it shows a rate that is too low.
+```
 
-### 6.2 Board positions
+### 7.2 Board positions
 
 The script finds the board center from the LiDAR rings. For a good result:
 
-- Turn the board approximately 45° (a diamond shape). If the board is
-  straight, the script cannot find the height of its center.
-- The board must be flat and vertical, and it must face the camera.
-- The holder must hold the board at its side or at its bottom edge.
+- Turn the board approximately 45°, like a diamond. If the board is straight,
+  the script cannot find the height of its center.
+- Keep the board flat and vertical. It must face the camera.
+- Hold the board at its side or at its bottom edge.
+- Hold each position for 5 seconds. Then move to the next position.
+- Keep the full board in the image.
+- Make sure that at least 2 LiDAR rings touch the board. A far or low board
+  can get only 1 ring.
 
-  **CAUTION:** Do not hold the board against the body. The body is then in
-  the same plane as the board, and the result is not correct.
-
-- Hold each position for **5 seconds**, then move to the next position.
-- The full board must be in the image.
-- At least 2 LiDAR rings must touch the board. A far or low board can get
-  only 1 ring.
+```{warning}
+Do not hold the board against the body. The body is then in the same plane as
+the board, and the board center is wrong.
+```
 
 Do 15–20 positions with this pattern:
 
 | | Left | Center | Right |
 |---|---|---|---|
-| Near (3–5 m), high | ✓ | ✓ | ✓ |
-| Near (3–5 m), low | ✓ | ✓ | ✓ |
-| Far (7–10 m), high | ✓ | ✓ | ✓ |
-| Far (7–10 m), low | ✓ | ✓ | ✓ |
+| Near (3–5 m), high | Yes | Yes | Yes |
+| Near (3–5 m), low | Yes | Yes | Yes |
+| Far (7–10 m), high | Yes | Yes | Yes |
+| Far (7–10 m), low | Yes | Yes | Yes |
 
-"High" is above the head. "Low" is at the waist. The VLP-16 sees only ±15°
-up and down. Thus, at 3–5 m, keep the board within approximately 1 m of the
-LiDAR height.
+"High" is above the head. "Low" is at the waist. The VLP-16 sees only ±15° up
+and down. At 3–5 m, keep the board within approximately 1 m of the LiDAR
+height.
 
-### 6.3 Record
+(calib-record)=
+### 7.3 Record
 
 1. Measure the distance from the center of the camera lens to the center of
    the LiDAR with a tape measure. The LiDAR origin is on its axis,
-   approximately 3.8 cm above its base. Write down the values. You use them
-   to check the result.
+   approximately 3.8 cm above its base.
 
-2. Start the recording:
+2. Write down the values. You use them in {ref}`calib-proc-d`.
 
-   ```bash
+3. Start the recording:
+
+   ```{code-block} bash
+   :caption: Terminal 3
+
    cd $WS && ros2 bag record /velodyne_points /image_raw/compressed -o calib_bag
    ```
 
-3. Wait for `All requested topics are subscribed`. Then do the positions.
+4. Wait for `All requested topics are subscribed`. Then do the positions.
 
-4. Push Ctrl+C to stop.
+5. Push Ctrl+C to stop.
 
-5. Make sure that the two topics have data:
+6. Make sure that the two topics have data:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 3
+
    ros2 bag info $WS/calib_bag | grep Count
    ```
 
    Expected: approximately 10 clouds per second and 24–30 images per second.
 
-6. Disconnect the equipment only after this check.
+```{important}
+Disconnect the equipment only after step 6. If the bag has no data, you must
+record again.
+```
 
 ---
 
-## 7. Procedure C: collect the point pairs
+(calib-proc-c)=
+## 8. Procedure C: collect the point pairs
 
-Time: approximately 30 minutes. You do not need the equipment.
+```{admonition} At a glance
+:class: note
 
-**NOTE:** Do not start the LiDAR driver or `usb_cam` during this procedure.
-They mix with the bag data.
+- Time: approximately 30 minutes.
+- You need: the bag from Procedure B. You do not need the equipment.
+- Result: the point pair file `$WS/calib_pairs/corr.tsv`.
+```
 
-### 7.1 Start the tools
+```{warning}
+Do not start the LiDAR driver or `usb_cam` during this procedure. Their data
+mixes with the bag data, and the pairs are wrong.
+```
 
-1. Terminal 1, play the bag. It starts paused:
+### 8.1 Start the tools
 
-   ```bash
+1. Play the bag. It starts paused:
+
+   ```{code-block} bash
+   :caption: Terminal 1
+
    ros2 bag play $WS/calib_bag --start-paused
    ```
 
-2. Terminal 2, start rviz:
+2. Start rviz:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 2
+
    rviz2
    ```
 
-3. In rviz, do these settings:
-   - **Fixed Frame**: `velodyne`.
-   - **Add → By topic → `/velodyne_points` → PointCloud2**. Set Size to
-     0.05.
-   - **Add → By display type → PointCloud2**, topic `/calib/board_points`.
-     Set a fixed color and Size 0.08. It shows the points that the script
+3. In rviz, set this configuration:
+   - Fixed Frame: `velodyne`.
+   - Add → By topic → `/velodyne_points` → PointCloud2. Set Size to 0.05.
+   - Add → By display type → PointCloud2, topic `/calib/board_points`. Set a
+     fixed color and Size 0.08. This display shows the points that the script
      uses.
-   - **Add → By display type → PointStamped**, topic
-     `/calib/board_center`. Set Radius 0.1.
+   - Add → By display type → PointStamped, topic `/calib/board_center`. Set
+     Radius 0.1.
 
-4. Optional: to see the camera image in rviz, start this node and add an
-   **Image** display for `/bebblebrox/video`:
+4. Optional: to see the camera image in rviz, start this node. Then add an
+   Image display for `/bebblebrox/video`:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 4 (optional)
+
    ros2 run image_transport republish compressed raw --ros-args -r in/compressed:=/image_raw/compressed -r out:=/bebblebrox/video
    ```
 
-5. Terminal 3, start the script. Use the size of your board in meters:
+5. Start the script. Use the size of your board in meters:
 
-   ```bash
+   ```{code-block} bash
+   :caption: Terminal 3
+
    PYTHONPATH=/usr/lib/python3/dist-packages:$PYTHONPATH python3 $VSX/scripts/collect_calib_pairs.py --ros-args -p board_w:=0.70 -p board_h:=0.61 -p image_topic:=/image_raw/compressed -p out_dir:=$WS/calib_pairs
    ```
 
-   The script must show `ready: board edges 0.7x0.61m`.
+   The script must show a line that starts with
+   `ready: board edges 0.7x0.61m`.
 
-### 7.2 Collect one pair
+### 8.2 Collect one pair
 
 Do these steps for each board position:
 
-1. Click in terminal 1 to give it the keyboard focus.
-2. Push the **space bar** to play. When the board is stopped in a new
-   position, push the **space bar** again to pause.
-3. In rviz, select **Publish Point** (or push P). Click on the board in the
-   point cloud.
-4. Read the message in terminal 3:
+1. Click in terminal 1. This gives it the keyboard focus.
+
+2. Push the space bar to play. When the board stops in a new position, push
+   the space bar again to pause.
+
+3. In rviz, select Publish Point (or push P). Click on the board in the point
+   cloud.
+
+4. Read the message in terminal 3. The `rms` value is the fit error of the
+   board plane:
 
    | Message | Meaning | Action |
    |---|---|---|
@@ -434,32 +598,47 @@ Do these steps for each board position:
    | `need >=2 rings` | Only 1 ring touches the board | Go to the next position |
    | `closest image is +X s from the cloud` | No photo near the time of the cloud | Push Esc. Click again |
 
-5. A photo window opens. It can be behind other windows. Click on the board
-   center (the tape cross). You can click again to move the cross.
-6. Push **Enter** to save. Push **Esc** to discard.
-7. Make sure that terminal 3 shows `saved posNN`.
+5. Find the photo window. It can be behind other windows.
 
-**NOTE:** Publish Point stops after each click. Select it again for each
-pair.
+6. Click on the board center (the tape cross). To move the cross, click again.
 
-**NOTE:** To go back in the bag, stop terminal 1 with Ctrl+C. Then start it
-again with `--start-offset <seconds>`. The script continues to add pairs to
-the same file.
+7. Push Enter to save. Push Esc to discard.
 
-**NOTE:** To start the pairs again, stop the script and delete
-`$WS/calib_pairs`.
+8. Make sure that terminal 3 shows `saved posNN`.
 
-### 7.3 Result
+```{tip}
+- Publish Point stops after each click. Select it again for each pair.
+- To go back in the bag, stop terminal 1 with Ctrl+C. Then start it again
+  with `--start-offset <seconds>`. The script adds the next pairs to the
+  same file.
+- To start the pairs again, stop the script and delete `$WS/calib_pairs`.
+```
 
-The script writes:
+### 8.3 Result
 
-- `$WS/calib_pairs/corr.tsv`: one comment line and one line `u v x y z` for
+The script writes these files:
+
+- `$WS/calib_pairs/corr.tsv`: one comment line, then one line `u v x y z` for
   each pair. The script writes each line to the disk immediately.
 - `$WS/calib_pairs/posNN.png`: the photo of each pair.
 
 ---
 
-## 8. Procedure D: calculate the extrinsic values
+(calib-proc-d)=
+## 9. Procedure D: calculate the extrinsic values
+
+```{admonition} At a glance
+:class: note
+
+- Time: approximately 10 minutes.
+- You need: `corr.tsv` from Procedure C and the intrinsic values from
+  Procedure A.
+- Result: `extrinsic_matrix` in `config/fusion.yaml`.
+```
+
+An inlier is a pair that agrees with the calculated matrix. The reprojection
+error is the distance in pixels between a clicked point and the calculated
+point.
 
 1. Do the calculation:
 
@@ -467,163 +646,240 @@ The script writes:
    cd $VSX && python3 scripts/calibrate_lidar_camera.py --intrinsics config/webcam_calibration.yaml --corr $WS/calib_pairs/corr.tsv
    ```
 
-   **CAUTION:** Do not use `--fusion-out`. It writes the correct values, but
-   it removes all the comments from `fusion.yaml`.
+   ```{warning}
+   Do not use `--fusion-out`. It writes the correct values, but it removes
+   all the comments from `fusion.yaml`.
+   ```
 
-2. Make sure that the result is correct:
+2. Make sure that the result is in these limits:
 
-   | Check | Limit |
+   | Value | Limit |
    |---|---|
-   | `mean inlier err` | Less than 3 px |
+   | `mean inlier err` | Less than 3 px. At 3 px or more, the script exits with code 2 |
    | Inliers | At least 80 % of the pairs |
-   | Last column of the matrix (tx, ty, tz) | Must agree with the tape measure. This is the LiDAR position in camera axes: x right, y down, z forward |
+   | Last column of the matrix (tx, ty, tz) | Must agree with the tape measure from {ref}`calib-record`. This column is the LiDAR position in camera axes: x right, y down, z forward |
 
-3. If some pairs are `OUT` with a large error, open `corr.tsv`. Delete those
-   lines. Do step 1 again.
+3. If some pairs are `OUT` with a large error, open `corr.tsv` and delete
+   those lines. Then do step 1 again.
 
-4. If the mean error stays more than 3 px, or the translation does not agree
-   with the tape measure, refer to section 10.6.
+4. If the mean error stays at 3 px or more, go to {ref}`calib-ts-extrinsic`.
+   Do the same if the translation does not agree with the tape measure.
 
 5. Copy the matrix into `extrinsic_matrix` in `config/fusion.yaml`. Keep the
    format and the comments of the file.
 
-6. Commit `config/webcam_calibration.yaml` and `config/fusion.yaml`. Keep
-   `corr.tsv` outside the repository, or attach it to the pull request.
+6. Keep `corr.tsv` outside the repository, or attach it to the pull request.
+
+```{tip}
+Keep `corr.tsv` after the calibration. If you do Procedure A again and
+nothing moved, you can do this procedure again with the same file.
+```
 
 ---
 
-## 9. Procedure E: install and test on the Jetson
+(calib-proc-e)=
+## 10. Procedure E: measure the camera position on the boat
 
-1. Get the new files and build:
+```{admonition} At a glance
+:class: note
 
-   ```bash
+- Time: approximately 15 minutes.
+- You need: the boat with the camera and LiDAR mount, and a tape measure.
+- Result: `boat.camera_position` in `config/fusion.yaml`.
+```
+
+The SBG is the reference point of the boat. `usv_localization` gives the
+position of the SBG, and the missions place each object from that point.
+
+```{caution}
+If `boat.camera_position` is wrong, each buoy has an error of the same
+distance. The missions then place all the buoys too near or too far.
+```
+
+1. Measure the forward distance from the center of the SBG to the center of
+   the camera lens. Forward is along the boat axis, positive to the bow.
+
+2. Measure the side distance between the same two points. The side distance
+   is positive to starboard (the right side).
+
+3. Write the two values in `boat.camera_position` in `config/fusion.yaml`, in
+   meters:
+
+   ```yaml
+   boat:
+     camera_position: [0.74, 0.0]   # camera from the SBG, x forward, y right [m]
+   ```
+
+4. Write the date of the measurement in the comment on the same line.
+
+```{note}
+Do not change `surface_to_center_m` in this procedure. The boat value is
+`0.0`. With `0.0`, the position is the front face of the buoy that the LiDAR
+hits, not the buoy center.
+```
+
+---
+
+(calib-proc-f)=
+## 11. Procedure F: install and test on the Jetson
+
+```{admonition} At a glance
+:class: note
+
+- Time: approximately 30 minutes.
+- You need: the Jetson on the boat, a buoy and a tape measure.
+- Result: the new calibration runs on the boat, and you know that the buoy
+  distances are correct.
+```
+
+1. Commit `config/webcam_calibration.yaml` and `config/fusion.yaml`. Merge them
+   to `main` of `visionsystemx`.
+
+2. Get the new files:
+
+   ```{code-block} bash
+   :caption: On the Jetson
+
    cd ~/vanttec_usv/src/visionsystemx && git checkout main && git pull
    ```
 
-   ```bash
+3. Build the package:
+
+   ```{code-block} bash
+   :caption: On the Jetson
+
    cd ~/vanttec_usv && colcon build --packages-select visionsystemx && source install/setup.bash
    ```
 
-2. Make sure that `v4l2-ctl` is installed. If not, install `v4l-utils`.
+4. Make sure that `v4l2-ctl` is installed. If it is not installed, install
+   `v4l-utils`.
 
-3. Find the webcam device with `v4l2-ctl --list-devices`. If it is not
+5. Find the webcam device with `v4l2-ctl --list-devices`. If it is not
    `/dev/video0`, change `video_device` in `launch/vision.launch.py`.
 
-4. Make sure that `camera_info_url` in `launch/vision.launch.py` points to
-   `config/webcam_calibration.yaml` on the Jetson.
+6. Make sure that `camera_info_url` in `launch/vision.launch.py` points to the
+   calibration file on the Jetson. The launch file uses this full path:
+   `/home/vanttec/vanttec_usv/src/visionsystemx/config/webcam_calibration.yaml`.
 
-5. Start the system:
+7. Turn on the test image. Set `enable_debug` to `True` for
+   `lidar_bbox_range` in `launch/vision.launch.py`. Then do step 3 again.
 
-   ```bash
+   ```{note}
+   The launch file sets `enable_debug` to `False` by default. The test image
+   uses CPU on the Jetson.
+   ```
+
+8. Start the system:
+
+   ```{code-block} bash
+   :caption: On the Jetson
+
    ros2 launch visionsystemx vision.launch.py
    ```
 
-6. Make sure that the intrinsic values are loaded. `k` must start with
-   931.46 (not 0):
+9. Make sure that the intrinsic values are loaded. The first value of `k`
+   must be the fx of the calibration, not 0. For the calibration in
+   {ref}`calib-reference`, fx is 931.46:
 
-   ```bash
+   ```{code-block} bash
+   :caption: On the Jetson, second terminal
+
    ros2 topic echo /bebblebrox/video/camera_info --once
    ```
 
-7. Look at `/bebblebrox/debug/frustum` (with `rqt_image_view` or
-   `web_video_server`). The LiDAR points must be on the objects.
+10. Look at `/bebblebrox/debug/frustum` with `rqt_image_view` or
+    `web_video_server`. The LiDAR points must be on the objects.
 
-8. Put a buoy at a known distance (5, 10 and 15 m). Compare the distance with
-   `x` in `/bebblebrox/objects/yolo`. The difference must be less than
-   approximately 20 cm.
+11. Put a buoy straight ahead at a known distance from the lens: 5, 10 and
+    15 m. Keep the boat stopped.
 
----
+12. Read `x` for the buoy:
 
-## 10. Troubleshooting
+    ```{code-block} bash
+    :caption: On the Jetson, second terminal
 
-### 10.1 Python and display
+    ros2 topic echo /bebblebrox/objects/yolo --once
+    ```
 
-| Symptom | Cause | Remedy |
-|---|---|---|
-| `AttributeError: _ARRAY_API not found` or `numpy.core.multiarray failed to import` | NumPy 2 is installed, but OpenCV or `cv_bridge` needs NumPy 1 | Put `PYTHONPATH=/usr/lib/python3/dist-packages:$PYTHONPATH` before the command. On the Jetson, you can also install `numpy<2` in `~/.local` (do `pip3 check` after) |
-| `The function is not implemented. Rebuild the library with ... GTK` | This OpenCV has no window support (for example the CUDA build on the Jetson) | Use the `PYTHONPATH` value above. It selects the apt OpenCV |
-| `Can't initialize GTK backend` or `could not connect to display` | The terminal has no display | Connect with `ssh -Y`. Make sure that `echo $DISPLAY` shows a value |
-| `$DISPLAY` is empty after `ssh -Y` | The SSH server does not forward X11 | On the Jetson: install `xauth`, set `X11Forwarding yes` in `/etc/ssh/sshd_config`, restart `ssh` |
-| rviz stops with an OpenGL error over SSH | No GPU rendering through SSH | Start it with `LIBGL_ALWAYS_SOFTWARE=1 rviz2` |
-| `ros2: error: unrecognized arguments` | `ros2 topic hz` accepts only one topic | Do the command one time for each topic |
-| `error: no such option: --image:` | ROS 1 syntax | Use `--ros-args -r image:=/topic` |
+13. Make sure that `x` is correct. The correct `x` is the tape measure from
+    the lens to the front face of the buoy, plus 0.74 m. The difference must
+    be less than approximately 20 cm.
 
-### 10.2 Camera
+14. Set `enable_debug` to `False` again. Then do step 3 again.
 
-| Symptom | Cause | Remedy |
-|---|---|---|
-| `mjpeg2rgb is unsupported by the selected device` | Wrong device. Laptops have an infrared camera (8-bit grey, 640 × 360) | Find the C920 with `v4l2-ctl --list-devices` |
-| `Permission denied` on `focus_absolute` | You cannot change `focus_absolute` while autofocus is on | Send `focus_automatic_continuous=0` first, then `focus_absolute=0`, as two commands |
-| `unknown control 'focus_auto'` in the `usb_cam` log | `usb_cam` uses an old control name. The autofocus stays on | `vision.launch.py` locks the focus with `v4l2-ctl`. For a manual start, lock it yourself (section 5.1) |
-| `/bebblebrox/video/camera_info` has `k` with all 0 | `usb_cam` did not load a calibration file | Use `vision.launch.py`, or give `camera_info_url`. Stop other `usb_cam` nodes |
-| `Camera calibration file ... default_cam.yaml not found` | No `camera_info_url` | Not a problem for recording or for intrinsic calibration |
-| `/bebblebrox/video/compressed` does not exist | A manual `usb_cam` with a remap publishes `/image_raw/compressed` | Use `/image_raw/compressed`. `vision.launch.py` publishes `/bebblebrox/video/compressed` |
-| The camera rate is 24 fps, not 30 | Low light: the camera uses a longer exposure | Not a problem for the calibration |
-
-### 10.3 Intrinsic calibrator
-
-| Symptom | Cause | Remedy |
-|---|---|---|
-| `Package 'camera_calibration' not found` | The package is not installed | `sudo apt install ros-humble-camera-calibration`. Open a new terminal |
-| The image is grey and no lines show | The calibrator uses a grey image (normal). The board is not found | Make sure that `--size` is the number of inner corners. Hold the board 1.5–3 m away so that it is clear. Show the full board with its white border |
-| Camera type shows 1 (fisheye) | Default slider position | Set it to 0 (pinhole) |
-| The window does not respond after CALIBRATE | The calculation stops the window (normal) | Wait. Do not click again. Use fewer samples next time (40–60) |
-| SAVE does not become blue | The window was frozen, or a second CALIBRATE started | Wait for the second calculation. The values in the terminal are also correct |
-| `tar: calibrationdata.tar.gz: Cannot open` | The file is in `/tmp` of the environment that ran the calibrator (for example the container) | Do the `tar` command in that environment |
-
-### 10.4 LiDAR and network
-
-| Symptom | Cause | Remedy |
-|---|---|---|
-| `tcpdump` shows nothing | No power, no cable, or wrong port | Check the power LED, the cable and the port name |
-| `sudo: tcpdump: command not found` | You are in the container | Do the command on the host computer |
-| `tcpdump` shows packets, but `/velodyne_points` has no data | The port has no IPv4 address, or `ufw` stops the packets | Make the NetworkManager profile (section 4.2). Do `sudo ufw allow in on <port>` |
-| The address goes away after some time | NetworkManager removes manual addresses | Use the `nmcli` profile, not `ip addr add` |
-| `ros2 topic hz /velodyne_points` shows approximately 3 Hz | The Python tool is slow for large clouds | Do a 5 s test bag (section 6.1). Expected: 10 Hz |
-| Small `RcvbufErrors` count in `/proc/net/snmp` | The UDP receive buffer is small | Optional: `sudo sysctl -w net.core.rmem_max=26214400 net.core.rmem_default=26214400` |
-| The bag has 0 clouds | The LiDAR was disconnected or the driver was stopped | Delete the bag. Do the test bag first |
-
-### 10.5 Point pair collection
-
-| Symptom | Cause | Remedy |
-|---|---|---|
-| rviz shows nothing. Fixed Frame shows `No tf data` | The bag is paused (`--start-paused`) | Click the bag terminal. Push the space bar |
-| The space bar does nothing | The bag terminal does not have the keyboard focus | Click on the bag terminal first |
-| No photo window after a click | The click was not on a point, or Fixed Frame is not `velodyne` | Click on a point of the board. Read the warning in the script terminal |
-| `click in 'map', cloud in 'velodyne'` | Wrong Fixed Frame | Set Fixed Frame to `velodyne` |
-| `no cloud/image received yet` | Wrong `image_topic`, or the bag is not playing | Use the compressed topic of the bag. Play the bag for 1 s |
-| `rms` is large on most pairs | The body of the holder is in the board plane, or the board is not turned | Hold the board at its side. Turn it approximately 45°. Record again |
-| `need >=2 rings on the board` | The board is far, small or out of the ring area | Use a nearer position or a larger board |
-| You need to go back in the bag | `ros2 bag play` has no rewind key | Start it again with `--start-offset <seconds>` |
-
-### 10.6 Extrinsic result
-
-| Symptom | Cause | Remedy |
-|---|---|---|
-| Mean error more than 3 px with many `OUT` pairs | Bad pairs (wrong board center or wrong pixel) | Delete the pairs with a large error. Use the photo `posNN.png` to check the pixel |
-| A pixel is `1280 720` | That is the image size, not the cursor position (Pinta shows both) | Delete the pair |
-| Error is mostly vertical | The 3D points are on a ring, not at the board center | Use `collect_calib_pairs.py`, not manual clicks |
-| Error is low but the translation does not agree with the tape measure | Wrong intrinsic values, or the pairs are only in one area | Do Procedure A again with the focus locked. Add positions in all areas |
-| `fusion.yaml` lost its comments | `--fusion-out` writes the file again without comments | `git checkout config/fusion.yaml`. Copy only the values |
-
-### 10.7 Build and launch
-
-| Symptom | Cause | Remedy |
-|---|---|---|
-| `failed to create symbolic link ... existing path cannot be removed` | The workspace was built before without `--symlink-install` | Build without `--symlink-install`, or delete `build/` and `install/` |
-| `No known features for CXX compiler "GNU"` | Old CMake cache (for example after a new container) | Delete `build/<package>` and build again |
-| `vision.launch.py` starts only `yolo` | The installed launch file is old, or `yolo` comes from a different launch file | `git pull`, build again. Stop the other launch files |
-| The topics of the Jetson show on the laptop | Same `ROS_DOMAIN_ID` on the same network | `export ROS_LOCALHOST_ONLY=1` in each laptop terminal |
-
-### 10.8 Files
-
-| Symptom | Cause | Remedy |
-|---|---|---|
-| The editor stopped and the file is empty | The file was not saved | For nvim: the swap file is in `~/.local/state/nvim/swap/`. Open the file again and select recover |
+```{warning}
+Do step 14 before each run. With `enable_debug` set to `True`, the node uses
+CPU that the other nodes need.
+```
 
 ---
 
-## 11. Reference values
+(calib-quick-test)=
+## 12. Procedure G: quick test before a run
+
+```{admonition} At a glance
+:class: note
+
+- Time: approximately 5 minutes.
+- When: before each test day and before each competition run.
+- You need: one buoy and a tape measure.
+- Result: you know that the calibration is still good. This test does not
+  change the calibration.
+```
+
+1. Make sure that the camera and the LiDAR are at their marks on the mount.
+   Make sure that the mount screws are tight.
+
+   ```{caution}
+   If something moved, stop here. Go to {ref}`calib-which`.
+   ```
+
+2. Start the system:
+
+   ```{code-block} bash
+   :caption: On the Jetson
+
+   ros2 launch visionsystemx vision.launch.py
+   ```
+
+3. Wait 5 s. Then make sure that the focus lock worked. The two values must
+   be 0:
+
+   ```{code-block} bash
+   :caption: On the Jetson, second terminal
+
+   v4l2-ctl -d /dev/video0 -l | grep focus
+   ```
+
+4. Make sure that the intrinsic values are loaded. The first value of `k`
+   must be 931.46, not 0:
+
+   ```{code-block} bash
+   :caption: On the Jetson, second terminal
+
+   ros2 topic echo /bebblebrox/video/camera_info --once
+   ```
+
+5. Make sure that the camera and the LiDAR publish. Each topic must show a
+   count more than 0:
+
+   ```{code-block} bash
+   :caption: On the Jetson, second terminal
+
+   cd /tmp && rm -rf check && timeout -s INT 5 ros2 bag record /velodyne_points /bebblebrox/video/compressed -o check; ros2 bag info check | grep Count; rm -rf check
+   ```
+
+6. Put a buoy straight ahead, for example 5 m from the lens.
+
+7. Make sure that `x` in `/bebblebrox/objects/yolo` is the tape measure plus
+   0.74 m. The difference must be less than approximately 20 cm.
+
+If a step fails, find the symptom in {ref}`calib-troubleshooting`.
+
+---
+
+(calib-reference)=
+## 13. Reference values
 
 Calibration of November 2026 (C920, 1280 × 720, focus 0, team mount):
 
@@ -636,7 +892,110 @@ Calibration of November 2026 (C920, 1280 × 720, focus 0, team mount):
 | Mean reprojection error | 1.53 px |
 | LiDAR relative to camera | Approximately 11 cm up, 10 cm back, 1 cm to the side |
 | Rotation | Approximately 2.4° yaw between the camera and the LiDAR |
+| Camera relative to the SBG (`boat.camera_position`) | 0.74 m forward, 0 m to the side. The lens is 0.115 m above the SBG. Tape measure, 2026-12-08 |
 
-**NOTE:** With autofocus on, the same camera gave fx = 912. A focus change
-causes a focal length change of approximately 2 % (13 px at the image
-edge).
+```{note}
+With autofocus on, the same camera gave fx = 912. A focus change causes a
+focal length change of approximately 2 %. At the image edge, this is 13 px.
+```
+
+---
+
+(calib-troubleshooting)=
+## 14. Troubleshooting
+
+Find the symptom in the left column. Then do the remedy in the right column.
+
+### 14.1 Python and display
+
+| Symptom | Cause | Remedy |
+|---|---|---|
+| `AttributeError: _ARRAY_API not found` or `numpy.core.multiarray failed to import` | NumPy 2 is installed, but OpenCV or `cv_bridge` needs NumPy 1 | Put the `PYTHONPATH` value from {ref}`calib-python` before the command. On the Jetson, you can also install `numpy<2` in `~/.local`. Run `pip3 check` after |
+| `The function is not implemented. Rebuild the library with ... GTK` | This OpenCV has no window support, for example the CUDA build on the Jetson | Use the `PYTHONPATH` value from {ref}`calib-python`. It selects the apt OpenCV |
+| `Can't initialize GTK backend` or `could not connect to display` | The terminal has no display | Connect with `ssh -Y`. Make sure that `echo $DISPLAY` shows a value |
+| `$DISPLAY` is empty after `ssh -Y` | The SSH server does not forward X11 | On the Jetson: install `xauth`, set `X11Forwarding yes` in `/etc/ssh/sshd_config`, and restart `ssh` |
+| rviz stops with an OpenGL error over SSH | SSH has no GPU rendering | Start rviz with `LIBGL_ALWAYS_SOFTWARE=1 rviz2` |
+| `ros2: error: unrecognized arguments` | `ros2 topic hz` accepts only one topic | Run the command one time for each topic |
+| `error: no such option: --image:` | ROS 1 syntax | Use `--ros-args -r image:=/topic` |
+
+### 14.2 Camera
+
+| Symptom | Cause | Remedy |
+|---|---|---|
+| `mjpeg2rgb is unsupported by the selected device` | Wrong device. Laptops have an infrared camera (8-bit gray, 640 × 360) | Find the C920 with `v4l2-ctl --list-devices` |
+| `Permission denied` on `focus_absolute` | You cannot change `focus_absolute` while autofocus is on | Send `focus_automatic_continuous=0` first. Then send `focus_absolute=0` as a second command |
+| `unknown control 'focus_auto'` in the `usb_cam` log | `usb_cam` uses an old control name, so the autofocus stays on | `vision.launch.py` locks the focus with `v4l2-ctl`. For a manual start, lock it yourself ({ref}`calib-start-camera`) |
+| `/bebblebrox/video/camera_info` has `k` with all 0 | `usb_cam` did not load a calibration file | Use `vision.launch.py`, or give `camera_info_url`. Stop other `usb_cam` nodes |
+| `Camera calibration file ... default_cam.yaml not found` | No `camera_info_url` | None. This is not a problem for recording or for intrinsic calibration |
+| `/bebblebrox/video/compressed` does not exist | A manual `usb_cam` with a remap publishes `/image_raw/compressed` | Use `/image_raw/compressed`. `vision.launch.py` publishes `/bebblebrox/video/compressed` |
+| The camera rate is 24 fps, not 30 | Low light. The camera uses a longer exposure | None. This is not a problem for the calibration |
+
+### 14.3 Intrinsic calibrator
+
+| Symptom | Cause | Remedy |
+|---|---|---|
+| `Package 'camera_calibration' not found` | The package is not installed | Run `sudo apt install ros-humble-camera-calibration`. Open a new terminal |
+| The image is gray and no lines show | The calibrator does not find the board. The gray image is normal | Make sure that `--size` is the number of inner corners. Hold the board 1.5–3 m away. Show the full board with its white border |
+| Camera type shows 1 (fisheye) | Default slider position | Set it to 0 (pinhole) |
+| The window does not respond after CALIBRATE | The calculation stops the window. This is normal | Wait. Do not click again. Next time, use 40–60 samples |
+| SAVE does not become blue | The window was frozen, or a second CALIBRATE started | Wait for the second calculation. The values in the terminal are also correct |
+| `tar: calibrationdata.tar.gz: Cannot open` | The file is in `/tmp` of the environment that ran the calibrator, for example the container | Run the `tar` command in that environment |
+
+(calib-ts-lidar)=
+### 14.4 LiDAR and network
+
+| Symptom | Cause | Remedy |
+|---|---|---|
+| `tcpdump` shows nothing | No power, no cable, or wrong port | Make sure that the power LED is on, the cable is connected and the port name is correct |
+| `sudo: tcpdump: command not found` | You are in the container | Run the command on the host computer |
+| `tcpdump` shows packets, but `/velodyne_points` has no data | The port has no IPv4 address, or `ufw` stops the packets | Make the NetworkManager profile ({ref}`calib-network`). Run `sudo ufw allow in on <port>` |
+| The address goes away after some time | NetworkManager removes manual addresses | Use the `nmcli` profile, not `ip addr add` |
+| `ros2 topic hz /velodyne_points` shows approximately 3 Hz | The Python tool is slow for large clouds | Record a 5 s test bag ({ref}`calib-start-sensors`). The correct rate is 10 Hz |
+| Small `RcvbufErrors` count in `/proc/net/snmp` | The UDP receive buffer is small | Optional: `sudo sysctl -w net.core.rmem_max=26214400 net.core.rmem_default=26214400` |
+| The bag has 0 clouds | The LiDAR was disconnected, or the driver stopped | Delete the bag. Record the test bag first |
+
+### 14.5 Point pair collection
+
+| Symptom | Cause | Remedy |
+|---|---|---|
+| rviz shows nothing. Fixed Frame shows `No tf data` | The bag is paused (`--start-paused`) | Click the bag terminal. Push the space bar |
+| The space bar does nothing | The bag terminal does not have the keyboard focus | Click on the bag terminal first |
+| No photo window after a click | The click was not on a point, or Fixed Frame is not `velodyne` | Click on a point of the board. Read the warning in the script terminal |
+| `click in 'map', cloud in 'velodyne'` | Wrong Fixed Frame | Set Fixed Frame to `velodyne` |
+| `no cloud/image received yet` | Wrong `image_topic`, or the bag is not playing | Use the compressed topic of the bag. Play the bag for 1 s |
+| `rms` is large on most pairs | The body of the holder is in the board plane, or the board is not turned | Hold the board at its side. Turn it approximately 45°. Record again |
+| `need >=2 rings on the board` | The board is far, small or out of the ring area | Use a nearer position or a larger board |
+| You need to go back in the bag | `ros2 bag play` has no rewind key | Start it again with `--start-offset <seconds>` |
+
+(calib-ts-extrinsic)=
+### 14.6 Extrinsic result
+
+| Symptom | Cause | Remedy |
+|---|---|---|
+| Mean error 3 px or more, with many `OUT` pairs | Bad pairs: wrong board center or wrong pixel | Delete the pairs with a large error. Use the photo `posNN.png` to find the correct pixel |
+| A pixel is `1280 720` | That is the image size, not the cursor position. Pinta shows both | Delete the pair |
+| The error is mostly vertical | The 3D points are on a ring, not at the board center | Use `collect_calib_pairs.py`, not manual clicks |
+| The error is low, but the translation does not agree with the tape measure | Wrong intrinsic values, or the pairs are only in one area | Do Procedure A again with the focus locked. Add positions in all areas |
+| `fusion.yaml` lost its comments | `--fusion-out` writes the file again without comments | Run `git checkout config/fusion.yaml`. Copy only the values |
+
+### 14.7 Test on the boat
+
+Padding entries are empty entries that fill the object list to 10 entries.
+
+| Symptom | Cause | Remedy |
+|---|---|---|
+| `/bebblebrox/debug/frustum` has no data | `vision.launch.py` sets `enable_debug: False` | Set it to `True` and build again ({ref}`calib-proc-f`, step 7) |
+| `x` is approximately 0.74 m more than the tape measure from the lens | This is normal. `x` is measured from the SBG | Add the forward value of `boat.camera_position` to the tape measure |
+| Entries with `x` and `y` 0, `type` `ignore`, `color` -1 and an empty `uuid` | These are padding entries. This is normal (`pad_to`) | None. `global_obstacle_register_node` skips these entries |
+| An entry with `type` `ignore` and `color` -1, but with a `uuid` | The node found no distance for that box. The last LiDAR cloud is more than 1 s old (`cloud_timeout`), or the box has less than 3 LiDAR points (`min_hits`) | Make sure that `/velodyne_points` has data ({ref}`calib-quick-test`, step 5). For a small or far buoy, move it nearer |
+| Each buoy is short or long by the same distance | Wrong `boat.camera_position` | Do {ref}`calib-proc-e` again |
+| The buoy positions spread while the boat turns | `/usv/state/pose` is missing, or the detection latency is wrong | Start `usv_localization`. Make sure that `timing.detection_latency_s` in `fusion.yaml` is the boat value, 0.3 s |
+
+### 14.8 Build and launch
+
+| Symptom | Cause | Remedy |
+|---|---|---|
+| `failed to create symbolic link ... existing path cannot be removed` | The workspace was built before without `--symlink-install` | Build without `--symlink-install`, or delete `build/` and `install/` |
+| `No known features for CXX compiler "GNU"` | Old CMake cache, for example after a new container | Delete `build/<package>` and build again |
+| `vision.launch.py` starts only `yolo` | The installed launch file is old, or `yolo` comes from a different launch file | Run `git pull` and build again. Stop the other launch files |
+| The topics of the Jetson show on the laptop | Same `ROS_DOMAIN_ID` on the same network | Run `export ROS_LOCALHOST_ONLY=1` in each laptop terminal |
