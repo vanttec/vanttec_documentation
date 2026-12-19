@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-11-27
+  * Carlos Reyes, 2026-12-17
 
 .. contents::
   :depth: 2
@@ -119,11 +119,11 @@ From the root of the workspace, build the package together with the packages it 
 
 .. code-block:: bash
 
-   colcon build --packages-up-to usv_localization --base-paths src src/deps
+   colcon build --packages-up-to usv_localization
    source install/setup.bash
 
 * ``--packages-up-to`` builds ``usv_localization`` and every package it declares as a dependency, in the right order.
-* ``--base-paths src src/deps`` is required because ``sbg_driver`` lives under ``src/deps/``, and colcon does not search subdirectories of ``src`` by default.
+* colcon searches for packages recursively from the workspace root, so it also finds ``sbg_driver`` in ``src/deps/sbg_ros2_driver``. It does not search inside a package or in folders with a ``COLCON_IGNORE`` file (``build/``, ``install/`` and ``log/`` have one). To check which packages it finds: ``colcon list``.
 
 .. note::
 
