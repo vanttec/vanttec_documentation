@@ -5,7 +5,7 @@ Author:
   * Ámbar Aguilar
 
 Last modified by:
-  * Ámbar Aguilar, 2026-12-07
+  * Ámbar Aguilar, 2026-12-19
 
 .. contents::
    :depth: 2
@@ -19,8 +19,8 @@ publisher node and loads its configuration parameters
 from a YAML file.
 
 * Package: ``usv_missions``
-* File: ``mi_publisher.launch.py``
-* Source: ``src/usv_missions/launch/mi_publisher.launch.py``
+* File: ``waypoint_publisher.launch.py``
+* Source: ``src/usv_missions/launch/waypoint_publisher.launch.py``
 
 Started nodes
 -------------
@@ -32,9 +32,9 @@ Started nodes
    * - Node
      - Package
      - Executable
-   * - ``mi_publisher``
+   * - ``waypoint_publisher``
      - ``usv_missions``
-     - ``mi_publisher``
+     - ``waypoint_publisher``
 
 Arguments
 ---------
@@ -44,7 +44,7 @@ This launch file does not declare any launch arguments.
 Configuration files
 -------------------
 
-The launch file loads the ``parametros.yaml`` file
+The launch file loads the ``waypoint_publisher.yaml`` file
 from the configuration directory of the installed
 ``usv_missions`` package.
 
@@ -55,7 +55,7 @@ Working Principle
 -----------------
 
 1. Locate the share directory of the ``usv_missions`` package.
-2. Obtain the path to the ``parametros.yaml`` file.
+2. Obtain the path to the ``waypoint_publisher.yaml`` file.
 3. Configure the waypoint publisher node with the YAML parameters.
 4. Start the node and display its output in the terminal.
 
@@ -67,7 +67,7 @@ environment and workspace, execute:
 
 .. code-block:: bash
 
-   ros2 launch usv_missions mi_publisher.launch.py
+   ros2 launch usv_missions waypoint_publisher.launch.py
 
 The waypoint publisher starts using the parameters
 defined in the YAML configuration file.
