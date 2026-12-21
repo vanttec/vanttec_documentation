@@ -5,7 +5,7 @@ Author:
   * Ámbar Aguilar
 
 Last modified by:
-  * Ámbar Aguilar, 2026-12-07
+  * Ámbar Aguilar, 2026-12-19
 
 .. contents::
    :depth: 2
@@ -20,9 +20,9 @@ waypoint publication from a predefined sequence and manual
 waypoint publication through a subscribed topic.
 
 * Package: ``usv_missions``
-* Node: ``mi_publisher``
-* Executable: ``mi_publisher``
-* Source: ``src/usv_missions/src/mi_publisher.py``
+* Node: ``waypoint_publisher``
+* Executable: ``waypoint_publisher``
+* Source: ``src/usv_missions/src/waypoint_publisher.py``
 
 Interfaces
 ----------
@@ -167,13 +167,13 @@ the node can be executed directly:
 
 .. code-block:: bash
 
-   ros2 run usv_missions mi_publisher
+   ros2 run usv_missions waypoint_publisher
 
 To execute the node using the YAML configuration file:
 
 .. code-block:: bash
 
-   ros2 launch usv_missions mi_publisher.launch.py
+   ros2 launch usv_missions waypoint_publisher.launch.py
 
 Verification
 ------------
