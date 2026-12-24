@@ -11,3 +11,4 @@ USV Software
    usv_software_planning
    usv_software_localization
    usv_software_waypoints
+   usv_software_interfaces
