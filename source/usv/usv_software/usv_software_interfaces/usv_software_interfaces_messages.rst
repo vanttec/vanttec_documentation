@@ -327,7 +327,7 @@ Waypoint and WaypointList
 
 .. admonition:: TODO
 
-   [FALTA] ``mission_handler_node`` is not connected to the planner in use. It publishes a ``WaypointList`` on ``/usv/goals``, and ``a_star_planner_node`` expects a ``PoseStamped`` on ``usv/planning/goal``. The node that sends goals to the planner is ``waypoint_publisher`` (``usv_missions``), which does not use these messages. ``usv_missions/src/mission_handler_node.cpp:89``, ``usv_control/src/a_star_planner_node.cpp:41-42``
+   [FALTA] ``mission_handler_node`` is not connected to the planner in use. It publishes a ``WaypointList`` on ``/usv/goals``, and ``a_star_planner_node`` expects a ``PoseStamped`` on ``usv/planning/goal``. The node that sends goals to the planner is :doc:`waypoint_publisher <../usv_software_waypoints/usv_software_waypoints_node>` (``usv_missions``), which does not use these messages. ``usv_missions/src/mission_handler_node.cpp:89``, ``usv_control/src/a_star_planner_node.cpp:41-42``
 
 
 Not used by any node
