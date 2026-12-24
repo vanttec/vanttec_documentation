@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-16
+  * Carlos Reyes, 2026-12-24
 
 .. contents::
   :depth: 2
@@ -48,7 +48,7 @@ In use
      - :doc:`usv_software_control_classic_pid`
    * - Node
      - ``los_steering_node`` (``src/los_steering_node.cpp``)
-     - Pending (Mau)
+     - :doc:`usv_software_control_los_path`
    * - Launch
      - ``launch/a_star_planner_launch.py``
      - :doc:`usv_software_control_launch_a_star_planner`
