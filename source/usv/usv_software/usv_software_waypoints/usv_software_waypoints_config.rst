@@ -5,7 +5,7 @@ Author:
    * Ámbar Aguilar
 
 Last modified by:
-   * Ámbar Aguilar, 2026-12-07
+   * Ámbar Aguilar, 2026-12-19
 
 .. contents::
    :depth: 2
@@ -19,8 +19,8 @@ parameters and predefined coordinates used by the
 waypoint publisher node.
 
 * Package: ``usv_missions``
-* File: ``parametros.yaml``
-* Source: ``src/usv_missions/config/parametros.yaml``
+* File: ``waypoint_publisher.yaml``
+* Source: ``src/usv_missions/config/waypoint_publisher.yaml``
 
 Parameters
 ----------
@@ -58,7 +58,7 @@ sequence of waypoints.
 
 .. code-block:: yaml
 
-   mi_publisher:
+   waypoint_publisher:
      ros__parameters:
        intervalo: 5.0
        usar_trayectoria: true
@@ -92,15 +92,17 @@ coordinates to ``/usv/planning/goal``.
 Usage
 -----
 
-After modifying the configuration file, rebuild the
-package and source the workspace before launching
-the node.
+After installing the required external dependencies
+and sourcing the ROS 2 environment, build the package
+and its workspace dependencies.
+
+Then source the workspace before launching the node.
 
 .. code-block:: bash
 
-   colcon build --packages-select usv_missions
+   colcon build --packages-up-to usv_missions
    source install/setup.bash
-   ros2 launch usv_missions mi_publisher.launch.py
+   ros2 launch usv_missions waypoint_publisher.launch.py
 
 .. note::
 
