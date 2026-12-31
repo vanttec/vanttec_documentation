@@ -5,7 +5,7 @@ Author:
   * Mauricio Caballero
 
 Last modified by:
-  * Carlos Reyes, 2026-12-19
+  * Carlos Reyes, 2026-12-31
 
 
 The USV is an excellent platform for the study of control theory.
@@ -63,7 +63,7 @@ The planner, the guidance and the controllers read the pose, heading and velocit
 * :doc:`Package <usv_software_control/usv_software_control_package>`: contents, dependencies and how to build it.
 * :doc:`Nodes <usv_software_control/usv_software_control_nodes>`: the planner and the two controllers.
 * :doc:`Launch Files <usv_software_control/usv_software_control_launch_files>`: how to start them.
-* :doc:`Config Files <usv_software_control/usv_software_control_config_files>`: planner configuration and site files.
+* :doc:`Config Files <usv_software_control/usv_software_control_config_files>`: planner configuration, site files and controller gains.
 * :doc:`Not in Use <usv_software_control/usv_software_control_not_in_use>`: older nodes, launch files and scripts kept in the package.
 
 

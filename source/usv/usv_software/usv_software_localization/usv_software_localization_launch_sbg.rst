@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-11-27
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -73,4 +73,4 @@ The rate should be approximately 200 Hz. At startup, the console shows which set
 
 .. warning::
 
-   Only one SBG driver can communicate with the sensor at a time. Do not run this launch file together with another launch file that also starts the driver (e.g., ``localization_launch.py``, ``mag_orientation_launch.py`` or ``usv_utils/launch/boat_launch.py``).
+   Only one SBG driver can communicate with the sensor at a time. Do not run this launch file together with another launch file that also starts the driver (e.g., ``localization_launch.py``, ``mag_orientation_launch.py`` or ``usv_utils/launch/boat_launch.py``). On the boat, a service already starts a driver when the Jetson boots: see :ref:`localization-service`.

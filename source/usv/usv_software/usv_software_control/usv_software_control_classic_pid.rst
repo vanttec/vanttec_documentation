@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-16
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -118,6 +118,12 @@ All parameters are read once at startup.
      - ``double``
      - ``0.5``
      - Maximum age of the pose and velocity before the thrusters are set to zero [s].
+   * - ``setpoint_timeout``
+     - ``double``
+     - ``1.0``
+     - Maximum age of the heading and velocity setpoints before the thrusters are set to zero [s].
+
+The node stops at startup with an exception if ``psi_out_max`` :math:`\leq 0`, ``u_out_min`` :math:`\geq` ``u_out_max``, ``thruster_min`` :math:`\geq` ``thruster_max``, or any of the timeouts is :math:`\leq 0`.
 
 With the default gains (``ki`` and ``kd`` equal to ``0``), both controllers are proportional only.
 
@@ -129,7 +135,7 @@ With the default gains (``ki`` and ``kd`` equal to ``0``), both controllers are 
 Working Principle
 -----------------
 
-On every cycle of the loop (every :math:`1/f` seconds, with :math:`f` = ``rate``), the node checks that the state is recent, computes both errors, runs both PIDs, mixes their outputs into the two thrusters and publishes them.
+On every cycle of the loop (every :math:`1/f` seconds, with :math:`f` = ``rate``), the node checks that the state and the setpoints are recent, computes both errors, runs both PIDs, mixes their outputs into the two thrusters and publishes them.
 
 Errors
 ******
@@ -178,7 +184,7 @@ With the default limits, :math:`\tau_{f,max} + \tau_{t,max} = 20 + 16 = 36 = T_{
 Setpoint initialization
 ***********************
 
-Until the first ``setpoint/heading`` arrives, :math:`\psi_d` follows the current heading, so :math:`e_\psi = 0` and the boat does not turn. :math:`u_d` starts at ``0.0``.
+The thrusters stay at ``0.0`` until both ``setpoint/heading`` and ``setpoint/velocity`` have been received.
 
 
 Failure Behavior
@@ -191,23 +197,21 @@ Failure Behavior
    * - Situation
      - Behavior
    * - No ``usv/state/pose`` or no ``usv/state/velocity`` received yet
-     - Both thrusters at ``0.0``, both PIDs reset. No warning is logged.
+     - Both thrusters at ``0.0``, both PIDs reset. Warning every 2 s that says which one is missing: ``Thrusters at 0, waiting for state: pose <ok|missing> | velocity <ok|missing>``.
    * - Pose or velocity older than ``state_timeout``
      - Both thrusters at ``0.0``, both PIDs reset. Warning every 2 s: ``pose_age: <s> | vel_age: <s>``. The controller resumes automatically when the state is recent again.
-   * - No ``setpoint/heading`` received
-     - The boat holds its current heading.
-   * - No ``setpoint/velocity`` received
-     - :math:`u_d = 0`: with ``u_out_min: 0.0``, no forward thrust.
-   * - Setpoints stop arriving
-     - The last setpoints are kept indefinitely. There is no timeout on the setpoints.
+   * - ``setpoint/heading`` or ``setpoint/velocity`` not received yet, or older than ``setpoint_timeout``
+     - Both thrusters at ``0.0``, both PIDs reset. Warning every 2 s: ``Thrusters at 0: no recent setpoints``. The controller resumes automatically when both are recent again.
+   * - NaN or infinity in the state or in a setpoint
+     - The message is ignored, with a warning every 2 s. If they keep coming, the corresponding timeout sets the thrusters to ``0.0``.
+   * - State marked as invalid by localization
+     - The controller keeps running. See the note below.
 
-.. admonition:: TODO
+With the thrusters at ``0.0`` the boat drifts: it does not brake or hold its position.
 
-   [FALTA] There is no timeout on ``setpoint/heading`` and ``setpoint/velocity``. If ``los_steering_node`` stops, the boat keeps going at the last velocity and heading. The 250 ms timeout of ``usv_can`` does not help, because this node keeps publishing the thrusters. ``classic_pid_node.cpp:101-108``
+.. note::
 
-.. admonition:: TODO
-
-   [VERIFICAR] The node does not check the validity of the state. The localization node publishes ``usv/state/pose`` even when ``heading_valid`` is ``false``, and keeps its last attitude if ``/sbg/ekf_quat`` stops, so ``state_timeout`` only detects that localization stopped completely. If ``/imu/data`` never arrives, ``usv/state/velocity`` is never published and this node stays at ``0.0`` without any warning.
+   The node does not check the validity of the state, by design. The localization node publishes ``usv/state/pose`` even when ``heading_valid`` is ``false``, and logs its own warning (``DATOS NO CONFIABLES``). It also keeps its last attitude if only ``/sbg/ekf_quat`` stops, so ``state_timeout`` detects that localization stopped publishing, not that its data is wrong.
 
 While running, the node logs every 2 s the state, setpoints, errors, PID outputs and thruster commands (``psi | u | r | psi_d | u_d | e_psi | e_u | t_forward | t_turn | left | right | left_cmd | right_cmd``).
 
@@ -215,22 +219,24 @@ While running, the node logs every 2 s the state, setpoints, errors, PID outputs
 Usage
 -----
 
-.. admonition:: TODO
+With the guidance, and the gains of ``config/classic_pid.yaml`` (see :doc:`usv_software_control_launch_los_classic_pid`):
 
-   [FALTA] The node has no launch file. Create one that loads its gains from a YAML in ``config/``.
+.. code-block:: bash
 
-Until then, it can be started with ``ros2 run``, passing the gains as parameters:
+   ros2 launch usv_control los_classic_pid_launch.py
+
+Alone, passing the gains as parameters:
 
 .. code-block:: bash
 
    ros2 run usv_control classic_pid_node --ros-args -p kp_psi:=4.0 -p kp_u:=12.0
 
-The localization node must be running (``usv/state/pose`` and ``usv/state/velocity``), and something must publish the setpoints, normally ``los_steering_node``. To test the controller alone, publish the setpoints by hand:
+The localization node must be running (``usv/state/pose`` and ``usv/state/velocity``), and something must publish the setpoints, normally ``los_steering_node``. To test the controller alone, publish the setpoints by hand, each one in its own terminal. They must be published continuously (``-r 10``): with ``--once``, they expire after ``setpoint_timeout``.
 
 .. code-block:: bash
 
-   ros2 topic pub --once /setpoint/heading std_msgs/msg/Float64 "{data: 1.57}"
-   ros2 topic pub --once /setpoint/velocity std_msgs/msg/Float64 "{data: 0.5}"
+   ros2 topic pub -r 10 /setpoint/heading std_msgs/msg/Float64 "{data: 1.57}"
+   ros2 topic pub -r 10 /setpoint/velocity std_msgs/msg/Float64 "{data: 0.5}"
 
 
 Verification
@@ -244,15 +250,15 @@ Verification
 * The thruster topics must be published at ``rate``.
 * With the boat stopped, a heading setpoint to starboard (:math:`0 < \psi_d - \psi < \pi`) must give ``left > right``.
 * Stopping the localization node must set both thrusters to ``0.0`` within ``state_timeout`` plus one loop period, and log the ``pose_age`` warning.
+* Stopping the setpoints must set both thrusters to ``0.0`` within ``setpoint_timeout`` plus one loop period.
 
 
 Known Limitations
 -----------------
 
-* **No setpoint timeout.** See the TODO in `Failure Behavior`_.
+* **Validity of the state not checked.** See the note in `Failure Behavior`_.
 * **Decoupled controllers.** Heading and velocity are controlled independently and their outputs are simply added. There is no model of the boat and no priority between turning and moving forward when a thruster saturates.
 * **No reverse.** With ``u_out_min: 0.0`` the velocity controller can only push forward: the boat slows down by drag.
 * **Wall timer.** The loop runs on a wall-clock timer while :math:`\Delta t` is measured with the ROS clock. In simulation with ``use_sim_time``, :math:`\Delta t` follows the simulation time, not the loop period.
 * **Gains not tuned.** The default gains make both controllers proportional only. See the TODO in `Parameters`_.
-* **No NaN check.** A NaN in the state or in a setpoint goes through ``atan2`` and ``std::clamp`` to the thrusters, and ``usv_can`` passes it on.
-* **Parameters not validated.** A negative ``psi_out_max``, ``u_out_min > u_out_max`` or ``thruster_min > thruster_max`` makes ``std::clamp`` undefined.
+* **Gains not validated.** Any value of the gains is accepted, including negative ones, which make the controller push away from the setpoint.

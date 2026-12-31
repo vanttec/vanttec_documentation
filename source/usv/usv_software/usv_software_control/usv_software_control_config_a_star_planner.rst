@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-16
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -54,10 +54,10 @@ General configuration
      -
    * - ``require_valid_position``
      - ``true``
-     - Overridden to ``false`` in ``sim.yaml``.
+     - Overridden to ``false`` in ``sim.yaml`` and ``default.yaml``.
    * - ``resolution``
      - ``0.2`` m
-     - The number of cells depends on the bounds of the site: 500 × 500 for ``sim`` (±50 m), 150 × 150 for ``presa`` (±15 m).
+     - The number of cells depends on the bounds of the site: 500 × 500 for ``sim`` and ``default`` (±50 m), 150 × 150 for ``presa`` (±15 m).
    * - ``boat_width`` / ``boat_length``
      - ``0.6`` / ``1.0`` m
      - Size of the current hull.
@@ -133,6 +133,8 @@ The buoys and the geofence are relative to the datum of the same file. If the da
 
    * - File
      - Content
+   * - ``default.yaml``
+     - Used when no ``site`` is given to the planner launch. ``require_valid_position: false``, map of ±50 m, no fixed buoys and no geofence. It has no ``localization_node`` section.
    * - ``sim.yaml``
      - Gazebo. Automatic datum, ``require_valid_position: false``, map of ±50 m. No fixed buoys and no geofence: obstacles come only from perception.
    * - ``presa.yaml``
