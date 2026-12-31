@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-17
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -107,9 +107,7 @@ Declaration
 
 Every dependency in the table is declared in ``package.xml``: the ones needed to build as ``depend``, and the ones only needed at runtime as ``exec_depend``. ``CMakeLists.txt`` finds exactly the packages used by the two executables.
 
-.. admonition:: TODO
-
-   [FALTA] ``package.xml`` has no license. Confirm which license the team uses. ``package.xml:8``
+The license is MIT, like the repository.
 
 
 Building

@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-16
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -31,7 +31,7 @@ The node was inherited from previous generations of the team. This page describe
 Interfaces
 ----------
 
-The topic names below are the ones in the code. Started without remappings, the node receives ``/setpoint/heading`` and ``/setpoint/velocity`` from ``los_steering_node``. Every existing launch file that starts it (including :doc:`usv_software_control_launch_aitsmc`) remaps the setpoints to ``/guidance/desired_*``, which disconnects it from ``los_steering_node``.
+The topic names below are the ones in the code. Without remappings, the node receives ``/setpoint/heading`` and ``/setpoint/velocity`` from ``los_steering_node``. This is how :doc:`los_aitsmc_launch.py <usv_software_control_launch_los_aitsmc>` starts it. :doc:`aitsmc_launch.py <usv_software_control_launch_aitsmc>`, for the joystick, remaps them to ``/guidance/desired_*``, like the older launch files that are not in use.
 
 Subscribed topics
 *****************
@@ -98,7 +98,7 @@ All topics are published every 10 ms (100 Hz).
 
 .. admonition:: TODO
 
-   [VERIFICAR] The units and range of the thruster commands do not match the CAN interface: this node clips to :math:`[-60, 73]`, while ``usv_can`` (``individual_thrusters_node``) treats :math:`[-30, 36.5]` as the full range and saturates anything outside it. ``AITSMC_NEW.cpp:188-189``
+   [VERIFICAR] The units and range of the thruster commands do not match the CAN interface: this node clips to :math:`[-60, 73]`, while ``usv_can`` (``individual_thrusters_node``) treats :math:`[-30, 36.5]` as the full range and saturates anything outside it. ``AITSMC_NEW.cpp:186-187``
 
 .. _aitsmc-parameters:
 
@@ -109,48 +109,41 @@ All parameters are ``double`` (except ``reset_on_mode_change``) and are read onc
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 13 13 49
+   :widths: 27 18 55
 
    * - Parameter
      - Default
-     - Launch
      - Effect
    * - ``k_alpha_u`` / ``k_alpha_psi``
      - ``0.5`` / ``0.5``
-     - ``1.0`` / ``1.0``
      - Growth rate of the adaptive gains (:math:`k_\alpha`).
    * - ``k_beta_u`` / ``k_beta_psi``
      - ``0.5`` / ``0.5``
-     - ``0.5`` / ``0.75``
      - Decay rate of the adaptive gains (:math:`k_\beta`).
    * - ``epsilon_u`` / ``epsilon_psi``
      - ``0.1`` / ``0.1``
-     - ``0.3`` / ``0.5``
      - Weight of the linear term of the control action (:math:`\varepsilon`).
    * - ``q_u``, ``p_u`` / ``q_psi``, ``p_psi``
-     - ``3``, ``5``
      - ``3``, ``5``
      - Exponent :math:`q/p` of the terminal integral term.
    * - ``k_u`` / ``k_psi``
      - ``0.1`` / ``0.1``
-     - ``1.0`` / ``0.2``
      - **No effect.** Never read by the controller.
    * - ``tc_u`` / ``tc_psi``
-     - ``2.0`` / ``2.0``
      - ``2.0`` / ``2.0``
      - **No effect.** Used to compute :math:`\alpha`, which is then overwritten with fixed values.
    * - ``adaptive``
      - ``1.0``
-     - ``1.0``
      - **No effect.** Both branches that read it do the same, and the gains always adapt.
    * - ``reset_on_mode_change``
      - ``true``
-     - —
      - Subscribes to ``usv/op_mode``. The reset it triggers does nothing.
+
+The launch files take these values from :doc:`config/aitsmc_new.yaml <usv_software_control_config_controllers>`, which has the same values as the defaults of the code. The parameters without effect are left out of the file.
 
 .. admonition:: TODO
 
-   [FALTA] ``k_u``, ``k_psi``, ``tc_u``, ``tc_psi`` and ``adaptive`` have no effect, and :math:`\alpha_u`, :math:`\alpha_\psi`, :math:`\beta_\psi` are hardcoded. Either remove those parameters or make the hardcoded values parameters. ``AITSMC_NEW.cpp:95-103, 133``
+   [FALTA] ``k_u``, ``k_psi``, ``tc_u``, ``tc_psi`` and ``adaptive`` have no effect, and :math:`\alpha_u`, :math:`\alpha_\psi`, :math:`\beta_\psi` are hardcoded. Either remove those parameters or make the hardcoded values parameters. ``AITSMC_NEW.cpp:95-103, 131``
 
 
 Working Principle
@@ -260,8 +253,8 @@ Each command is clipped to :math:`[-60, 73]` and published as ``usv/left_thruste
 Initialization
 **************
 
-* **First cycle:** the outputs are ``0.0`` and the adaptive gains are set to ``0``. The integrals are set to :math:`-e/\alpha` with :math:`\alpha = 0` (division by zero), which is harmless because they are overwritten on the next cycle (``AITSMC_NEW.cpp:175-178``).
-* **Second cycle:** :math:`\alpha_u`, :math:`\alpha_\psi`, :math:`\beta_\psi` take their fixed values and the integrals are set to :math:`e_i = -e_0/\alpha`, so that the integral terms cancel the initial errors: :math:`s_u = 0` and :math:`s_\psi = \dot e_\psi + (\beta_\psi - 1)\, e_\psi`. The values of :math:`e_i` and :math:`\alpha` are printed to the console (``huh``, ``huhh``).
+* **First cycle:** the outputs are ``0.0`` and the adaptive gains are set to ``0``. The integrals are set to :math:`-e/\alpha` with :math:`\alpha = 0` (division by zero), which is harmless because they are overwritten on the next cycle (``AITSMC_NEW.cpp:173-176``).
+* **Second cycle:** :math:`\alpha_u`, :math:`\alpha_\psi`, :math:`\beta_\psi` take their fixed values and the integrals are set to :math:`e_i = -e_0/\alpha`, so that the integral terms cancel the initial errors: :math:`s_u = 0` and :math:`s_\psi = \dot e_\psi + (\beta_\psi - 1)\, e_\psi`.
 
 The second cycle runs 10–20 ms after the node starts. If no state or setpoint has arrived by then, :math:`e_0 = 0` and the initialization has no effect.
 * Until the first ``setpoint/heading`` arrives, :math:`\psi_d` follows the current heading. :math:`u_d` starts at ``0.0``.
@@ -291,35 +284,33 @@ The node has no checks on its inputs. It publishes thruster commands every 10 ms
    * - Setpoints stop
      - The last setpoints are kept indefinitely.
    * - Mode changes to autonomous
-     - ``reset_controller()`` is called, but it is empty.
+     - ``reset_controller()`` is called, but it is empty. If the first mode received is autonomous, it also counts as a change.
 
 .. admonition:: TODO
 
-   [FALTA] There is no timeout on the state or the setpoints, unlike ``classic_pid_node``, which stops the thrusters when the state is older than ``state_timeout``. ``aitsmc_new_node.cpp:171-226``
-
-.. admonition:: TODO
-
-   [FALTA] ``AITSMC_NEW::update`` prints ``SIDESLIP: 0`` to the console on every cycle (100 times per second), plus two debug lines (``huh``, ``huhh``) at initialization. ``AITSMC_NEW.cpp:67, 110-111``
-
-.. admonition:: TODO
-
-   [BUG] ``lastMode`` is never initialized, so the first comparison in the ``usv/op_mode`` callback reads an indeterminate value. ``aitsmc_new_node.cpp:66, 127``
+   [FALTA] There is no timeout on the state or the setpoints, unlike ``classic_pid_node``, which stops the thrusters when the state is older than ``state_timeout``. ``aitsmc_new_node.cpp:178-233``
 
 
 Usage
 -----
 
+With the guidance, and the gains of ``config/aitsmc_new.yaml`` (see :doc:`usv_software_control_launch_los_aitsmc`):
+
+.. code-block:: bash
+
+   ros2 launch usv_control los_aitsmc_launch.py
+
+Alone, with the default gains of the code:
+
 .. code-block:: bash
 
    ros2 run usv_control aitsmc_new_node
 
-Started this way, without remappings, the node is connected to ``los_steering_node`` and uses the default gains of the code. To pass other gains, add them with ``--ros-args -p <name>:=<value>``. The gains used by :doc:`usv_software_control_launch_aitsmc` can be copied from that page.
+Started this way it is also connected to ``los_steering_node``. To pass other gains, add them with ``--ros-args -p <name>:=<value>``.
 
-.. admonition:: TODO
+At startup the node logs once the gains it is using (``AITSMC started | u: epsilon ..., k_alpha ..., k_beta ... | psi: ...``). Check them after editing the YAML: if the top key of the file does not match the name of the node, ROS 2 ignores the file without any warning.
 
-   [FALTA] There is no launch file that starts ``aitsmc_new_node`` connected to ``los_steering_node``. ``aitsmc_launch.py`` and the other launch files remap the setpoints to ``/guidance/desired_*``. Create one without those remappings, with the gains in a YAML in ``config/``.
-
-To test it with a joystick, ``usv_utils/launch/test_aitsmc_joy_launch.py`` starts ``teleop_aitsmc_node.py``, which publishes ``/guidance/desired_heading`` and ``/guidance/desired_velocity`` from the joystick.
+To drive it with a joystick, see :doc:`usv_software_control_launch_aitsmc`.
 
 
 Verification

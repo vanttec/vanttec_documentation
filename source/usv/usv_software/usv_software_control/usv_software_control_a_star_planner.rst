@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-16
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -184,11 +184,14 @@ Site parameters (one file per operating area):
      - empty
      - Safe area as polygon vertices in order, ``[x1, y1, x2, y2, ...]`` [m]. At least 3 vertices. Empty = no geofence.
 
-Every parameter is read once at startup. Some invalid values stop the node with an exception: boat sizes :math:`\leq 0`, lists of the wrong length, ``influence_radius`` not larger than the lethal radius, ``cost_threshold`` out of range, ``publish_rate`` :math:`\leq 0`. Most messages name the parameter, but invalid grid bounds or ``resolution`` give a generic ``GridMap`` error.
+Every parameter is read once at startup. These invalid values stop the node at startup with an exception that explains the problem:
 
-.. admonition:: TODO
-
-   [FALTA] ``decay``, ``loc_timeout``, ``goal_reached_threshold`` and the order of ``x_min``/``x_max`` and ``y_min``/``y_max`` are not validated. A negative ``decay`` gives costs above 253 that are cast to ``uint8_t`` without a check; ``resolution: 0`` divides by zero before ``GridMap`` can reject it. ``a_star_planner_node.cpp:62-71, 82-103``
+* ``resolution``, ``loc_timeout``, ``goal_reached_threshold``, ``publish_rate``, ``boat_width`` or ``boat_length`` :math:`\leq 0`.
+* ``safety_margin`` or ``decay`` :math:`< 0`.
+* ``x_min`` :math:`\geq` ``x_max`` or ``y_min`` :math:`\geq` ``y_max``.
+* ``influence_radius`` not larger than the lethal radius.
+* ``cost_threshold`` out of range.
+* Radii :math:`\leq 0`, or lists of the wrong length.
 
 
 Working Principle
@@ -291,7 +294,7 @@ A STOP is published on every cycle while its cause lasts. A path is published wh
 
 .. admonition:: TODO
 
-   [VERIFICAR] A* runs on every cycle, but the result is only published when the goal changes or after a STOP (``a_star_planner_node.cpp:321``). Consequences:
+   [VERIFICAR] A* runs on every cycle, but the result is only published when the goal changes or after a STOP (``a_star_planner_node.cpp:338``). Consequences:
 
    * If perception adds an obstacle on the current path, the new path is computed but not published. ``src/README.md`` says that every cycle replans and publishes (test "f) Replanning while moving").
    * The publisher uses the default (volatile) QoS. If ``los_steering_node`` starts after the path was published, it gets nothing until the goal changes or a STOP happens.
@@ -305,7 +308,7 @@ A STOP is published on every cycle while its cause lasts. A path is published wh
 
 .. admonition:: TODO
 
-   [VERIFICAR] The next goal is only activated within ``goal_reached_threshold`` (0.5 m), but ``los_steering_node`` sets the velocity to 0 within 1.0 m of the final waypoint. With ``u_out_min: 0.0``, a boat that stops between 0.5 and 1.0 m never activates the next goal. ``a_star_planner_node.cpp:200``, ``los_steering_node.cpp:234-240``
+   [VERIFICAR] The next goal is only activated within ``goal_reached_threshold`` (0.5 m), but ``los_steering_node`` sets the velocity to 0 within 1.0 m of the final waypoint. With ``u_out_min: 0.0``, a boat that stops between 0.5 and 1.0 m never activates the next goal. ``a_star_planner_node.cpp:217``, ``los_steering_node.cpp:234-240``
 
 
 Failure Behavior
@@ -346,7 +349,7 @@ Usage
 
    ros2 launch usv_control a_star_planner_launch.py site:=sim
 
-The launch file loads the general configuration and the site file. The localization node must be running with the same site, so that both share the datum.
+The launch file loads the general configuration and the site file (``default`` if ``site`` is not given, see :doc:`usv_software_control_launch_a_star_planner`). The localization node must be running with the same site, so that both share the datum.
 
 Send a goal:
 

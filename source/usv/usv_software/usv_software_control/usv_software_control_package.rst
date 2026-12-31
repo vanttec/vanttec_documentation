@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-24
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -53,21 +53,26 @@ In use
      - ``launch/a_star_planner_launch.py``
      - :doc:`usv_software_control_launch_a_star_planner`
    * - Launch
-     - ``launch/aitsmc_launch.py``
+     - ``launch/los_classic_pid_launch.py``
+     - :doc:`usv_software_control_launch_los_classic_pid`
+   * - Launch
+     - ``launch/los_aitsmc_launch.py``
+     - :doc:`usv_software_control_launch_los_aitsmc`
+   * - Launch
+     - ``launch/aitsmc_launch.py`` (joystick)
      - :doc:`usv_software_control_launch_aitsmc`
    * - Config
      - ``config/a_star_planner.yaml``
      - :doc:`usv_software_control_config_a_star_planner`
+   * - Config
+     - ``config/classic_pid.yaml``, ``config/aitsmc_new.yaml``
+     - :doc:`usv_software_control_config_controllers`
    * - Tests
      - ``test/`` (6 gtests of the A* planner)
      - :ref:`Unit tests <a-star-unit-tests>`
    * - Library
      - ``libs/usv_libs`` (submodule): ``AITSMC_NEW`` and ``ClassicPID``
      - `usv_libs`_
-
-.. admonition:: TODO
-
-   [FALTA] ``classic_pid_node`` and ``los_steering_node`` are used but have no launch file. ``aitsmc_new_node`` has one (``aitsmc_launch.py``), but it remaps the setpoints away from ``los_steering_node``.
 
 .. _usv_libs:
 
@@ -180,17 +185,7 @@ Dependencies used by the elements in use:
 Declaration
 ***********
 
-.. admonition:: TODO
-
-   [FALTA] ``package.xml`` declares ``rclcpp``, ``std_msgs``, ``geometry_msgs``, ``std_srvs``, ``visualization_msgs`` and ``tf2_geometry_msgs`` only as ``exec_depend``, but ``CMakeLists.txt`` requires them to build. ``package.xml:18-23``, ``CMakeLists.txt:10-16``
-
-.. admonition:: TODO
-
-   [FALTA] ``CMakeLists.txt`` finds ``sensor_msgs``, which is not declared in ``package.xml``. ``CMakeLists.txt:17``
-
-.. admonition:: TODO
-
-   [FALTA] ``package.xml`` has no description and no license, and the maintainer is ``root``. ``package.xml:6-8``
+Every package that ``CMakeLists.txt`` needs is declared in ``package.xml``: the ones used by the C++ code as ``depend``, and the ones only needed by the launch files and scripts as ``exec_depend``. The license is MIT, like the repository.
 
 
 Building
@@ -206,10 +201,11 @@ Then, from the root of the workspace:
 
 .. code-block:: bash
 
-   colcon build --packages-up-to usv_control
+   MAKEFLAGS="-j4" colcon build --packages-up-to usv_control
    source install/setup.bash
 
 * ``git submodule update --init`` downloads ``usv_libs`` and ``a-star``. ``CMakeLists.txt`` adds both with ``add_subdirectory``, so the build fails without them even though ``a-star`` is only used by a node that is not in use.
+* ``MAKEFLAGS="-j4"`` compiles at most 4 files at a time. Without a limit, the build uses every core and can run out of memory.
 * ``--packages-up-to`` builds ``usv_control`` and every package it declares as a dependency. Through ``usv_localization`` this includes ``sbg_driver``.
 * colcon searches for packages recursively from the workspace root, so it also finds ``sbg_driver`` in ``src/deps/sbg_ros2_driver``. To check which packages it finds: ``colcon list``.
 

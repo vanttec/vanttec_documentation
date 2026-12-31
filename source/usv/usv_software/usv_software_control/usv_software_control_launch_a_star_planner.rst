@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-16
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -49,12 +49,12 @@ Arguments
      - Default
      - Description
    * - ``site``
-     - ``sim``
+     - ``default``
      - Name of a site file in ``usv_localization/config/sites/``, without the ``.yaml`` extension (e.g., ``presa``, ``sim``, ``tests/s04_puerta_2m``).
 
-.. admonition:: TODO
+.. warning::
 
-   [VERIFICAR] The default site is ``sim``, while ``localization_launch.py`` defaults to no site. If the planner is launched on the boat without ``site:=``, it loads the simulation site: a ±50 m map, no geofence and ``require_valid_position: false``, so it plans even when the position is not valid. Consider making ``site`` required or defaulting to an empty site. ``a_star_planner_launch.py:14``
+   ``default.yaml`` sets ``require_valid_position: false``, like ``sim.yaml``: the planner runs even when the position is not valid. Without a GNSS fix, the localization node publishes :math:`x = y = 0`, and the planner takes that as the real position of the boat. It also has no geofence and no fixed buoys. At the dam use ``site:=presa``, which keeps ``require_valid_position: true``.
 
 
 Configuration files
@@ -80,12 +80,18 @@ Simulation:
    ros2 launch usv_localization localization_launch.py site:=sim
    ros2 launch usv_control a_star_planner_launch.py site:=sim
 
-On the boat, always pass the site explicitly:
+On the boat, at the dam:
 
 .. code-block:: bash
 
    ros2 launch usv_localization localization_launch.py site:=presa
    ros2 launch usv_control a_star_planner_launch.py site:=presa
+
+Without a site (loads ``default.yaml``):
+
+.. code-block:: bash
+
+   ros2 launch usv_control a_star_planner_launch.py
 
 Test scenarios (see :ref:`Simulation scenarios <a-star-sim-scenarios>`):
 

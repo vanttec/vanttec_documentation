@@ -1,0 +1,78 @@
+LOS + AITSMC Launch
+===================
+
+Author:
+  * Carlos Reyes
+
+Last modified by:
+  * Carlos Reyes, 2026-12-31
+
+.. contents::
+  :depth: 2
+  :local:
+
+
+Overview
+--------
+
+Starts the :doc:`line-of-sight guidance <usv_software_control_los_path>` together with the :doc:`AITSMC controller <usv_software_control_aitsmc_new>`. The guidance turns the path of the planner into heading and velocity setpoints, and the controller turns those setpoints into thruster commands. It does not start localization, the planner or the CAN interface.
+
+* Package: ``usv_control``
+* File: ``launch/los_aitsmc_launch.py``
+
+
+Started nodes
+-------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 40 30
+
+   * - Node
+     - Package / executable
+     - Parameter files
+   * - ``los_steering_node``
+     - ``usv_control`` / ``los_steering_node``
+     - None (defaults of the code)
+   * - ``AITSMC_Node``
+     - ``usv_control`` / ``aitsmc_new_node``
+     - ``aitsmc_new.yaml``
+
+There are no remappings: the guidance publishes ``/setpoint/heading`` and ``/setpoint/velocity``, and the controller subscribes to them.
+
+
+Arguments
+---------
+
+None.
+
+
+Configuration files
+-------------------
+
+* ``config/aitsmc_new.yaml``: gains of the controller. See :doc:`usv_software_control_config_controllers`.
+
+
+Usage
+-----
+
+.. code-block:: bash
+
+   ros2 launch usv_control los_aitsmc_launch.py
+
+The full chain also needs localization and the planner, each one in its own terminal:
+
+.. code-block:: bash
+
+   ros2 launch usv_localization localization_launch.py site:=presa
+   ros2 launch usv_control a_star_planner_launch.py site:=presa
+
+To check that the guidance and the controller are connected, ``ros2 topic info /setpoint/heading`` must report one publisher and one subscription.
+
+.. note::
+
+   Start this launch file **before** sending the goal. The planner publishes the path only when the goal changes or after a STOP, so a guidance node that starts later never receives it. If that happens, send another goal or restart the planner.
+
+.. warning::
+
+   Do not run this launch file together with another controller: all of them publish to ``usv/left_thruster`` and ``usv/right_thruster``.

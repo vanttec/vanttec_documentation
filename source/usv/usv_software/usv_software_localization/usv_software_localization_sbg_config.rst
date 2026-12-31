@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-11-27
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -259,11 +259,61 @@ The calibration is stored in the sensor and persists across power cycles. ``conf
 
 .. admonition:: TODO
 
-   [BUG] ``sbg_device_mag`` dereferences an uninitialized ``rclcpp::Node::SharedPtr`` and crashes at startup (driver 3.1.0). It is fixed upstream since 3.2.0; updating the driver is planned in a dedicated branch. Until then, calibrate with ``ellipseOnboardMagCalib`` from ``deps/sbgECom`` (built with ``-DBUILD_EXAMPLES=ON``), with the driver stopped: ``ellipseOnboardMagCalib /dev/ttyIMU 921600``. ``deps/sbg_ros2_driver/src/main_mag.cpp:8``
+   [BUG] ``sbg_device_mag`` dereferences an uninitialized ``rclcpp::Node::SharedPtr`` and crashes at startup (driver 3.1.0). It is fixed upstream since 3.2.0; updating the driver is planned in a dedicated branch. Until then, use the procedure in :ref:`sbg-config-mag-calibration`. ``deps/sbg_ros2_driver/src/main_mag.cpp:8``
 
 .. note::
 
    A magnetometer calibration is mandatory when the magnetometer is the heading source. It compensates hard iron and soft iron distortions that stay fixed relative to the sensor, but not distortions that change over time (varying currents) or sources that do not move with the USV.
+
+
+.. _sbg-config-mag-calibration:
+
+Calibrating the magnetometer
+****************************
+
+The calibration is done with ``ellipseOnboardMagCalib``, an example of sbgECom that talks directly to the sensor, without ROS.
+
+**Patch for firmware 2.x.** To save the result, the example in ``deps/sbgECom`` (5.6) calls ``sbgEComCmdMagSetCalibData2``, which only exists in firmware 3.x. The sensor of the USV has firmware 2.7 and cannot be updated to 3.x, because its hardware is revision 2. The patch replaces that call with ``sbgEComCmdMagSetCalibData``, the one used by the same example in older versions of sbgECom. It is not committed in the submodule, because that repository belongs to SBG, so it must be applied once on each computer:
+
+.. code-block:: bash
+
+   cd ~/vanttec_usv
+   P=$PWD/src/usv_localization/config/sbgECom_onboard_mag_calib_fw2.patch
+   git -C src/deps/sbgECom apply --check $P && git -C src/deps/sbgECom apply $P
+
+``--check`` only tests whether the patch can be applied. If it fails, the patch is probably already applied: check it with ``git -C src/deps/sbgECom diff``.
+
+Build the example:
+
+.. code-block:: bash
+
+   cmake -S src/deps/sbgECom -B ~/sbgecom_build -DBUILD_EXAMPLES=ON
+   cmake --build ~/sbgecom_build --target ellipseOnboardMagCalib
+
+**Conditions.** The sensor in its final position, all the electronics of the boat on, and away from fixed metal structures, vehicles or gates.
+
+**Procedure:**
+
+1. Stop everything that uses the sensor, including the service that starts with the Jetson (see :ref:`localization-service`):
+
+   .. code-block:: bash
+
+      sudo systemctl stop localization_ros.service
+      sudo fuser -v /dev/ttyIMU      # must print nothing
+
+2. Start the calibration:
+
+   .. code-block:: bash
+
+      ~/sbgecom_build/ellipseOnboardMagCalib /dev/ttyIMU 921600
+
+3. Choose 3D if the boat can be tilted out of the water (full turn in yaw, plus roll and pitch), or 2D if it can only turn level.
+4. Rotate the boat and choose option 1, which computes the result without applying it. Repeat until the reported quality is good or optimal.
+5. Choose option 2, which applies the result, saves it in the sensor and restarts it.
+
+.. note::
+
+   As of Dec 31, 2026, the program is patched and built on the Jetson, but the calibration itself has not been done on the boat yet.
 
 
 .. _sbg-config-gnss:
@@ -279,8 +329,8 @@ GNSS
      - Value
      - Description
    * - ``gnss_model_id``
-     - ``107``
-     - Must be ``101`` (``SBG_ECOM_GNSS_MODEL_INTERNAL``, internal GNSS of the ELLIPSE-N and ELLIPSE-D). ``107`` is reserved in sbgECom and is not applied: the sensor still reports ``101``. See the TODO below.
+     - ``101``
+     - ``SBG_ECOM_GNSS_MODEL_INTERNAL``, the internal GNSS of the ELLIPSE-N and ELLIPSE-D. Older versions of this file used ``107``, which is reserved in sbgECom.
    * - ``primaryLeverArmX/Y/Z``
      - ``-0.27`` / ``0.42`` / ``0.0``
      - Position of the primary antenna relative to the sensor, in the sensor axes [m]. **Hardware dependent.**
@@ -304,8 +354,7 @@ The lever arms in this file are the values measured on the USV. Both antennas ar
 
 .. admonition:: TODO
 
-   [VERIFICAR] ``gnss_model_id`` and ``secondaryLeverMode`` are not applied to the sensor. sbgCenter reports GNSS model ``101`` and dual antenna mode "Rough lever arm", while this file sets ``107`` and ``4``. In ``deps/sbgECom``, ``107`` is ``RESERVED_02`` and ``4`` is ``DUAL_PRECISE``, so only the model ID is wrong. When the sensor rejects a write with ``SBG_INVALID_PARAMETER``, the driver only logs ``Configuration ... is not available for the connected device`` and keeps running. With the sensor connected: (1) set ``gnss_model_id: 101``, (2) launch the driver and check whether ``Gnss level arms`` is ``updated on the device`` or ``not available``, and whether ``Settings saved and device rebooted`` appears on every launch, (3) close the driver and confirm in sbgCenter model ``101`` and the dual antenna mode, (4) if HDT still reports ``Insufficient Obs.``, inspect the secondary antenna and its cable. ``sbg_device_uart.yaml:168,191``
-
+   [VERIFICAR] The dual-antenna heading has never worked: in the dam rosbag (Nov 13, 2026), ``/sbg/gps_hdt`` always reports ``Insufficient Obs.``. The configuration is not the cause as far as we know: with ``gnss_model_id: 101`` the driver starts without rejecting or rewriting any GNSS setting (Dec 8, 2026). Pending: (1) confirm in sbgCenter the dual antenna mode, which showed "Rough lever arm" while this file sets ``4`` (precise), (2) test with open sky for 5 to 10 minutes, (3) if it still fails, swap the antennas and cables between the two connectors to find out whether the fault follows the antenna or stays in the connector.
 
 .. _sbg-config-odom:
 

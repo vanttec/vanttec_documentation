@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-11-27
+  * Carlos Reyes, 2026-12-31
 
 .. contents::
   :depth: 2
@@ -80,6 +80,29 @@ A site file holds the parameters of several nodes (e.g., ``a_star_planner_node``
        origin_samples: 250
 
 The meaning of each parameter and the procedure to obtain a fixed datum are described in the :doc:`node page <usv_software_localization_node>`.
+
+
+.. _localization-service:
+
+Automatic start on the boat
+---------------------------
+
+The Jetson runs ``localization_ros.service`` when it boots, and this service starts its own ``sbg_device``. Anything else that opens the sensor (a launch file started by hand, sbgCenter or the magnetometer calibration) conflicts with it.
+
+Stop the service first and check that the port is free:
+
+.. code-block:: bash
+
+   sudo systemctl stop localization_ros.service
+   sudo fuser -v /dev/ttyIMU      # must print nothing
+
+It starts again with the next boot, or with:
+
+.. code-block:: bash
+
+   sudo systemctl start localization_ros.service
+
+If two processes read the port at the same time, the driver prints many ``SBG_INVALID_FRAME`` errors and stops with ``SBG_TIME_OUT``.
 
 
 Usage
