@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-31
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -126,6 +126,12 @@ All parameters are ``double`` (except ``reset_on_mode_change``) and are read onc
    * - ``q_u``, ``p_u`` / ``q_psi``, ``p_psi``
      - ``3``, ``5``
      - Exponent :math:`q/p` of the terminal integral term.
+   * - ``state_timeout``
+     - ``0.5``
+     - Maximum age of the pose and the velocity [s]. See `Failure Behavior`_.
+   * - ``setpoint_timeout``
+     - ``1.0``
+     - Maximum age of the heading and velocity setpoints [s]. See `Failure Behavior`_.
    * - ``k_u`` / ``k_psi``
      - ``0.1`` / ``0.1``
      - **No effect.** Never read by the controller.
@@ -149,7 +155,7 @@ The launch files take these values from :doc:`config/aitsmc_new.yaml <usv_softwa
 Working Principle
 -----------------
 
-Every 10 ms the node builds the state and the setpoint from the last received messages and calls the controller. The controller computes the two errors, two sliding surfaces, two adaptive gains and the forces :math:`T_x` and :math:`T_z`, and mixes them into the thrusters. Every integral uses the trapezoidal rule with a fixed step :math:`h = 0.01` s.
+Every 10 ms the node checks the age of its inputs (see `Failure Behavior`_), builds the state and the setpoint from the last received messages and calls the controller. The controller computes the two errors, two sliding surfaces, two adaptive gains and the forces :math:`T_x` and :math:`T_z`, and mixes them into the thrusters. Every integral uses the trapezoidal rule with a fixed step :math:`h = 0.01` s.
 
 Boat model
 **********
@@ -256,20 +262,17 @@ Initialization
 * **First cycle:** the outputs are ``0.0`` and the adaptive gains are set to ``0``. The integrals are set to :math:`-e/\alpha` with :math:`\alpha = 0` (division by zero), which is harmless because they are overwritten on the next cycle (``AITSMC_NEW.cpp:173-176``).
 * **Second cycle:** :math:`\alpha_u`, :math:`\alpha_\psi`, :math:`\beta_\psi` take their fixed values and the integrals are set to :math:`e_i = -e_0/\alpha`, so that the integral terms cancel the initial errors: :math:`s_u = 0` and :math:`s_\psi = \dot e_\psi + (\beta_\psi - 1)\, e_\psi`.
 
-The second cycle runs 10–20 ms after the node starts. If no state or setpoint has arrived by then, :math:`e_0 = 0` and the initialization has no effect.
-* Until the first ``setpoint/heading`` arrives, :math:`\psi_d` follows the current heading. :math:`u_d` starts at ``0.0``.
+The node runs these two cycles in its constructor, with the state and the setpoints at zero, so :math:`e_0 = 0` and the integrals start at zero. Otherwise, a node restarted with the boat moving could take the real error as :math:`e_0`, and :math:`\alpha_u` is so small that the speed error would stay for hours. In simulation this happened in 1 of 3 restarts (110 % of the previous speed), and in none of 3 after the change.
+
+Until the first ``setpoint/heading`` arrives, :math:`\psi_d` follows the current heading. :math:`u_d` starts at ``0.0``.
 
 The initialization state is a ``static`` variable inside ``AITSMC_NEW::update`` (``AITSMC_NEW.cpp:89``): it happens **once per process**, not once per controller, and cannot be repeated without restarting the node.
-
-.. admonition:: TODO
-
-   [VERIFICAR] If the node starts while data is already flowing (e.g., a restart with the boat moving), :math:`\alpha_u e_{i,u} = -e_{u,0}` and it unwinds at a rate of :math:`\alpha_u |e_u|^{3/5}`, i.e., over hours. Meanwhile :math:`s_u \approx e_u - e_{u,0}`, so the controller keeps a steady speed error equal to the initial one. ``AITSMC_NEW.cpp:95, 105``
 
 
 Failure Behavior
 ----------------
 
-The node has no checks on its inputs. It publishes thruster commands every 10 ms from the last received values, whatever their age.
+The node saves the time when each input arrives. If one of them is too old, or has not arrived yet, it publishes ``0.0`` on both thrusters, skips the controller (the integrals and the adaptive gains stay frozen) and logs a warning at most once every 2 s. When the data comes back, the controller resumes by itself.
 
 .. list-table::
    :header-rows: 1
@@ -277,18 +280,18 @@ The node has no checks on its inputs. It publishes thruster commands every 10 ms
 
    * - Situation
      - Behavior
-   * - No state received yet
-     - The state is all zeros. The controller runs normally on it.
-   * - Localization stops
-     - The last pose and velocity are used indefinitely. The thrusters keep acting on a frozen state.
-   * - Setpoints stop
-     - The last setpoints are kept indefinitely.
+   * - No pose or velocity for ``state_timeout`` (0.5 s), or none received yet
+     - Thrusters at ``0.0``. Warning: ``Thrusters at 0: state timeout``.
+   * - No heading or velocity setpoint for ``setpoint_timeout`` (1.0 s), or none received yet
+     - Thrusters at ``0.0``. Warning: ``Thrusters at 0: setpoint timeout``.
    * - Mode changes to autonomous
      - ``reset_controller()`` is called, but it is empty. If the first mode received is autonomous, it also counts as a change.
 
-.. admonition:: TODO
+With the thrusters at ``0.0`` the boat does not brake: in simulation it advanced 1.2 to 1.4 m more. The times are measured with a monotonic clock, in real time, not in simulation time.
 
-   [FALTA] There is no timeout on the state or the setpoints, unlike ``classic_pid_node``, which stops the thrusters when the state is older than ``state_timeout``. ``aitsmc_new_node.cpp:178-233``
+.. note::
+
+   Anything that drives this node must publish **both** setpoints at least once per second. ``los_steering_node`` and the joystick do. A keyboard that publishes only when a key is pressed stops the boat 1 s after the last key.
 
 
 Usage
@@ -329,7 +332,6 @@ Verification
 Known Limitations
 -----------------
 
-* **No input timeouts.** See `Failure Behavior`_.
 * **No reset.** ``reset_on_mode_change`` subscribes to ``usv/op_mode``, but ``reset_controller()`` is empty, and the initialization lives in a ``static`` variable. According to ``usv_can/launch/can_launch.py``, the CAN interface publishes the mode on ``/usv/telemetry/op_mode`` as ``UInt8``, not on ``usv/op_mode`` as ``UInt16``.
 * **Windup outside autonomous mode.** The integrals have no limit (the clamp is commented out, ``AITSMC_NEW.cpp:81``) and the controller keeps running in manual mode, so the integrals and adaptive gains keep evolving and are never reset.
 * **Fixed time step.** The integrals assume exactly 10 ms per cycle. The node uses a wall-clock timer, so jitter and simulation time are not taken into account.

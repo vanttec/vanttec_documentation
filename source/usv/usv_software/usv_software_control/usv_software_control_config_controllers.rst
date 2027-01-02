@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-31
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -67,6 +67,8 @@ AITSMC
    * - ``q`` / ``p``
      - ``3.0`` / ``5.0``
      - ``3.0`` / ``5.0``
+
+It also sets ``state_timeout`` (``0.5`` s) and ``setpoint_timeout`` (``1.0`` s), which stop the thrusters when the data is old.
 
 ``k_u``, ``k_psi``, ``tc_u``, ``tc_psi`` and ``adaptive`` are left out because they have no effect in the code (see :ref:`the parameters of the node <aitsmc-parameters>`).
 

@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-31
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2

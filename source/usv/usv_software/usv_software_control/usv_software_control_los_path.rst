@@ -5,13 +5,13 @@ Author:
     * Mauricio Caballero
 
 Last modified by:
-    * Mauricio Caballero, 2026-12-01
+    * Carlos Reyes, 2027-01-02
 
 
 The current line of sight path following algorithm is responsible for calculating the desired yaw angle and surge velocity to properly follow a path by minimizing cross track error. 
 It works primarily by choosing a lookahead distance and aiming towards the point on the path that is that distance ahead on the path. However, to ensure the path is followed 
-accurately, the algorithm also takes into account the distance of the USV to the closest point on the path. This is known as the cross track error, and the desired heading is 
-compensated for this error, pointing towards a point closer on the path as the cross track error increases.
+accurately, the algorithm can also take into account the distance of the USV to the closest point on the path. This is known as the cross track error, and the desired heading can be 
+compensated for this error with the ``k_cte`` gain. This compensation is off by default (see `Parameters`_).
 
 Requirements
 --------------------
@@ -41,7 +41,7 @@ Subscribed Topics
      - Ordered waypoint path for the USV to follow
 
    * - ``usv/state/pose``
-     - ``geometry_msgs/msg/PoseStamped``
+     - ``geometry_msgs/msg/Pose2D``
      - Current USV position and orientation used for cross-track error, lookahead geometry, and station-keeping
 
 Published Topics
@@ -64,12 +64,12 @@ Published Topics
      - Desired surge velocity setpoint
 
    * - ``/visualization/crosstrack``
-     - ``visualization_msgs/msg/Marker``
-     - RViz marker showing cross-track error between the USV and the closest point on the path
+     - ``nav_msgs/msg/Path``
+     - Two-point path for RViz showing cross-track error between the USV and the closest point on the path
 
    * - ``/visualization/los_vector``
-     - ``visualization_msgs/msg/Marker``
-     - RViz marker showing the line-of-sight vector toward the lookahead target
+     - ``nav_msgs/msg/Path``
+     - Two-point path for RViz showing the line-of-sight vector toward the lookahead target
 
 Parameters
 ----------------
@@ -91,8 +91,12 @@ Parameters
      - Base lookahead distance ahead along the path
 
    * - ``k_cte``
-     - ``1.0``
-     - Proportional gain for cross-track error
+     - ``0.0``
+     - Proportional gain for cross-track error. Keep it at ``0.0`` (see the note below)
+
+.. note::
+
+   Keep ``k_cte`` at ``0.0``. The cross-track error is computed as a distance, which is never negative, so with a positive value the correction always turns the boat to starboard, even when it is already to starboard of the path (``los_steering_node.cpp:208-210``). In simulation, in a 40 m run, the boat ended up 8.4 m away from the path with ``1.0``, and followed it with a mean error of 2 cm with ``0.0``. Aiming at the lookahead point already corrects the cross-track error.
 
 References
 ----------

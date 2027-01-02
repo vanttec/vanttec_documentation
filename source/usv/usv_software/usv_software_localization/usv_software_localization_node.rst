@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-11-27
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -149,6 +149,10 @@ The origin of the local NED frame (datum) is defined in one of two ways:
 
 * **Automatic** (``use_fixed_datum: false``): the node averages the first ``origin_samples`` fixes with ``solution_mode == 4`` and ``position_valid``. Until the datum is set, :math:`x` and :math:`y` are published as ``0.0`` with ``position_valid: false`` (see `Failure Behavior`_). The resulting values are printed to the console.
 * **Fixed** (``use_fixed_datum: true``): the datum is read from ``datum_lat`` and ``datum_lon``. The local map is identical across runs, so waypoints, buoys and geofences defined in NED remain valid.
+
+.. warning::
+
+   Do not restart this node while the planner has an active goal. With the automatic datum, the restart moves the origin to the current position of the boat, so the same goal points to another place, and the boat :ref:`resumes by itself <a-star-publication>`. In simulation, the goal moved 16 m. On the water, use a fixed datum.
 
 Geodetic to NED conversion
 **************************

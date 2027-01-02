@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-31
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -287,10 +287,16 @@ Goals are not replaced: each message on ``usv/planning/goal`` is appended to a q
 * The first goal of the queue is the active one. When the boat is within ``goal_reached_threshold`` of it, it is removed and the next one becomes active.
 * When the queue is empty, the node publishes STOP.
 
+.. _a-star-publication:
+
 Publication
 ***********
 
 A STOP is published on every cycle while its cause lasts. A path is published when the active goal changes or after a STOP.
+
+.. warning::
+
+   **The boat resumes by itself after a STOP.** The active goal is kept during the STOP, so when the cause disappears (e.g., localization comes back) the path is published again and the boat moves without a new goal. In simulation it took 0.45 s. To cancel the goal, restart the planner.
 
 .. admonition:: TODO
 
