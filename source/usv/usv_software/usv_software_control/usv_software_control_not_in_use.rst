@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-16
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -148,7 +148,7 @@ Launch files
    * - ``test_control_shape_follower_launch.py``
      - ``path_publisher_node`` with ``config/path_config.yaml``.
 
-``mpc_launch.py``, ``gazebo_control2_launch.py`` and ``aitsmc_nmpc_sim_launch.py`` start ``mpc_node``, which is not compiled, so they fail (see the TODO in :doc:`usv_software_control_package`).
+``mpc_launch.py``, ``gazebo_control2_launch.py`` and ``aitsmc_nmpc_sim_launch.py`` start ``mpc_node``, which is not compiled on ``develop``, so they print a warning and fail. :doc:`mpc_acados/mpc_acados` explains how to build it.
 
 
 Config files and scripts

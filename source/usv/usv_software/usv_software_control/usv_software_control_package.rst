@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-31
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -130,9 +130,9 @@ Kept in the repository in case they become useful again. Each one is described b
 * Sources: ``src/deprecated/``, ``src/utils/CatmulRom``.
 * Libraries: ``libs/a-star``, ``libs/fatrop``, ``libs/rockit`` (submodules).
 
-.. admonition:: TODO
+.. note::
 
-   [BUG] ``mpc_node`` is commented out in ``CMakeLists.txt`` (requires acados), but ``mpc_launch.py``, ``gazebo_control2_launch.py`` and ``aitsmc_nmpc_sim_launch.py`` still start it. ``CMakeLists.txt:117``
+   ``mpc_launch.py``, ``gazebo_control2_launch.py`` and ``aitsmc_nmpc_sim_launch.py`` fail on ``develop``: they start ``mpc_node``, which is commented out in ``CMakeLists.txt`` because it requires acados. They are kept because the MPC may be used again, and they print a warning when launched. See :doc:`mpc_acados/mpc_acados` to build ``mpc_node``.
 
 The ``config``, ``launch`` and ``scripts`` directories are installed to ``share/usv_control``.
 
