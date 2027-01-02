@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-31
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -174,7 +174,7 @@ Topics and frames
 
 .. admonition:: TODO
 
-   [VERIFICAR] The telemetry is configured to send ``/objects``, but no node publishes that topic. ``usv_comms/config/topics_config.yaml:135-142``
+   [BUG] The telemetry is configured to send ``/objects``, which no node publishes. It should be ``/obj_list_global``. ``usv_comms/config/topics_config.yaml:135-142``. Changing it has no effect yet: the SiK nodes do not start, because of a syntax error in ``sik_base_node.py:31`` and the types ``Float32`` and ``UInt32`` missing from that file.
 
 Colors
 ^^^^^^
@@ -292,7 +292,7 @@ Summary of the state of the boat, published at 10 Hz.
 
 The complete lists of ``ekf_status``, ``gps_pos_status`` and ``gps_hdt_status`` are in the comments of ``SystemStatus.msg``.
 
-* **Published by:** ``system_validation_node`` or ``system_validation_node_rb`` (``usv_utils``) on ``/usv/status``. Both do the same, so only one of them should run; ``boat_launch.py`` starts the first one.
+* **Published by:** ``system_validation_node`` (``usv_utils``) on ``/usv/status``. ``boat_launch.py`` starts it.
 * **Read by:** ``heartbeat_node`` (``usv_robocommand``), which only uses ``op_mode``.
 
 .. note::
