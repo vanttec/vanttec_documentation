@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-31
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -521,13 +521,8 @@ Other SBG configuration files
    * - ``usv_localization/config/sbg_device_uart.yaml``
      - ``usv_localization/launch/sbg_launch.py``
      - ``true``
-   * - ``usv_control/config/sbg_device.yaml``
-     - ``usv_control/launch/sbg_launch.py``, included by ``usv_utils/launch/boat_launch.py``
-     - ``false``
    * - ``deps/sbg_ros2_driver/config/sbg_device_*_default.yaml``
      - None. Templates provided by SBG, with every parameter documented.
      - —
 
-.. warning::
-
-   The configuration in use depends on the launch file. With ``boat_launch.py``, the driver uses ``usv_control/config/sbg_device.yaml`` and does not write any setting to the sensor.
+Every launch file that starts the sensor uses the first one.
