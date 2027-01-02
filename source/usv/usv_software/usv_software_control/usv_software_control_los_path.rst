@@ -10,8 +10,8 @@ Last modified by:
 
 The current line of sight path following algorithm is responsible for calculating the desired yaw angle and surge velocity to properly follow a path by minimizing cross track error. 
 It works primarily by choosing a lookahead distance and aiming towards the point on the path that is that distance ahead on the path. However, to ensure the path is followed 
-accurately, the algorithm also takes into account the distance of the USV to the closest point on the path. This is known as the cross track error, and the desired heading is 
-compensated for this error, pointing towards a point closer on the path as the cross track error increases.
+accurately, the algorithm can also take into account the distance of the USV to the closest point on the path. This is known as the cross track error, and the desired heading can be 
+compensated for this error with the ``k_cte`` gain. This compensation is off by default (see `Parameters`_).
 
 Requirements
 --------------------
@@ -91,16 +91,12 @@ Parameters
      - Base lookahead distance ahead along the path
 
    * - ``k_cte``
-     - ``1.0``
-     - Proportional gain for cross-track error. Use ``0.0`` (see the warning below)
+     - ``0.0``
+     - Proportional gain for cross-track error. Keep it at ``0.0`` (see the note below)
 
-.. warning::
+.. note::
 
-   Run the node with ``k_cte`` set to ``0.0``. The cross-track error is computed as a distance, which is never negative, so the correction always turns the boat to starboard, even when it is already to starboard of the path (``los_steering_node.cpp:208-210``). In simulation, in a 40 m run, the boat ended up 8.4 m away from the path with ``1.0``, and followed it with a mean error of 2 cm with ``0.0``. Aiming at the lookahead point already corrects the cross-track error.
-
-   .. code-block:: bash
-
-      ros2 run usv_control los_steering_node --ros-args -p k_cte:=0.0
+   Keep ``k_cte`` at ``0.0``. The cross-track error is computed as a distance, which is never negative, so with a positive value the correction always turns the boat to starboard, even when it is already to starboard of the path (``los_steering_node.cpp:208-210``). In simulation, in a 40 m run, the boat ended up 8.4 m away from the path with ``1.0``, and followed it with a mean error of 2 cm with ``0.0``. Aiming at the lookahead point already corrects the cross-track error.
 
 References
 ----------

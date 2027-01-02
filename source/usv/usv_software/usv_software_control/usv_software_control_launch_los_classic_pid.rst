@@ -76,11 +76,3 @@ To check that the guidance and the controller are connected, ``ros2 topic info /
 .. warning::
 
    Do not run this launch file together with another controller: all of them publish to ``usv/left_thruster`` and ``usv/right_thruster``.
-
-.. warning::
-
-   Set ``k_cte`` to ``0.0`` after every start. With the default (``1.0``) the boat drifts to starboard of the path: 8.4 m in a 40 m run in simulation. See :doc:`usv_software_control_los_path`.
-
-   .. code-block:: bash
-
-      ros2 param set /los_steering_node k_cte 0.0
