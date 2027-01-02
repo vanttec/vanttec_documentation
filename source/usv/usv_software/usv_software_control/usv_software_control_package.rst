@@ -50,6 +50,9 @@ In use
      - ``los_steering_node`` (``src/los_steering_node.cpp``)
      - :doc:`usv_software_control_los_path`
    * - Launch
+     - ``launch/usv_control_launch.py`` (planner, LOS and controller)
+     - :doc:`usv_software_control_launch_usv_control`
+   * - Launch
      - ``launch/a_star_planner_launch.py``
      - :doc:`usv_software_control_launch_a_star_planner`
    * - Launch
@@ -124,8 +127,8 @@ Not in use
 Kept in the repository in case they become useful again. Each one is described briefly in :doc:`usv_software_control_not_in_use`.
 
 * Nodes: ``aitsmc_node``, ``asmc_node``, ``pid_node``, ``los_node``, ``waypoint_handler_node``, ``a_star_avoidance_node``, ``mpc_node``, ``spline_publisher_node``, ``path_publisher_node``, ``dynamic_model_node``, ``kinematic_model_node``, ``usv_tf2_broadcaster_node``.
-* Launch files: ``aitsmc_nmpc_sim_launch.py``, ``aitsmc_testing_launch.py``, ``all_launch.py``, ``control_sim_launch.py``, ``gazebo_control1_launch.py``, ``gazebo_control2_launch.py``, ``mpc_launch.py``, ``obstacles_mpc_launch.py``, ``pid_launch.py``, ``sbg_launch.py``, ``teleop_launch.py``, ``test_control_shape_follower_launch.py``, ``usv_control_launch.py``.
-* Config files: ``weights.yaml``, ``path_config.yaml``, ``sbg_device.yaml``.
+* Launch files: ``aitsmc_nmpc_sim_launch.py``, ``aitsmc_testing_launch.py``, ``all_launch.py``, ``control_sim_launch.py``, ``gazebo_control1_launch.py``, ``gazebo_control2_launch.py``, ``mpc_launch.py``, ``obstacles_mpc_launch.py``, ``pid_launch.py``, ``teleop_launch.py``, ``test_control_shape_follower_launch.py``.
+* Config files: ``weights.yaml``, ``path_config.yaml``.
 * Scripts: ``scripts/teleop/``, ``scripts/gui/``, ``scripts/acados/``, ``scripts/deprecated/``.
 * Sources: ``src/deprecated/``, ``src/utils/CatmulRom``.
 * Libraries: ``libs/a-star``, ``libs/fatrop``, ``libs/rockit`` (submodules).

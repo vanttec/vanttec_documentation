@@ -121,12 +121,8 @@ Launch files
 
    * - File
      - What it starts
-   * - ``usv_control_launch.py``
-     - Only ``aitsmc_new_node`` is active. Everything else (MPC, waypoint handler, models, SBG, CAN, teleop, RViz, Foxglove) is commented out.
    * - ``all_launch.py``
-     - ``aitsmc_new_node``, ``usv_control``'s own ``sbg_launch.py``, a ``can_launch.py`` and the vision launch. The CAN launch is looked up in ``usv_control/launch/``, where it does not exist (it is in ``usv_can``), so the launch fails.
-   * - ``sbg_launch.py``
-     - SBG driver with ``config/sbg_device.yaml`` and ``imu_converter_node``. Replaced by the :doc:`localization launch files <../usv_software_localization/usv_software_localization_launch_files>`.
+     - ``aitsmc_new_node``, the SBG driver, a ``can_launch.py`` and the vision launch. The CAN launch is looked up in ``usv_control/launch/``, where it does not exist (it is in ``usv_can``), so the launch fails. Replaced by the :doc:`Boat Launch <usv_software_control_launch_boat>`.
    * - ``pid_launch.py``
      - ``pid_node``, with the setpoints remapped to ``/guidance/desired_*``.
    * - ``control_sim_launch.py``
@@ -164,8 +160,6 @@ Config files and scripts
      - MPC weights per policy (``path_tracking``, ``speed``, ``avoidance``, ``dyn_avoidance``), tuned for Gazebo.
    * - ``config/path_config.yaml``
      - Shape of the test path of ``path_publisher_node``.
-   * - ``config/sbg_device.yaml``
-     - Old SBG driver configuration. The current one is :doc:`../usv_software_localization/usv_software_localization_sbg_config`.
    * - ``scripts/teleop/teleop_can_node.py``
      - Keyboard control of the thrusters: publishes ``/usv/left_thruster`` and ``/usv/right_thruster`` directly.
    * - ``scripts/teleop/teleop_aitsmc_node.py``

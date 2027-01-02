@@ -5,7 +5,7 @@ Author:
   * Carlos Reyes
 
 Last modified by:
-  * Carlos Reyes, 2026-12-31
+  * Carlos Reyes, 2027-01-02
 
 .. contents::
   :depth: 2
@@ -50,10 +50,6 @@ Configuration files
 * ``config/sbg_device_uart.yaml``, read from the installed share directory of ``usv_localization``. See :doc:`usv_software_localization_sbg_config`.
 
 Because this file sets ``confWithRos: true``, the driver writes its sensor configuration to the ELLIPSE-2D at startup (see :ref:`Configuration mode <sbg-config-confwithros>`).
-
-.. note::
-
-   ``usv_control`` has its own ``sbg_launch.py`` with a different configuration file, which does not write to the sensor. See :ref:`Other SBG configuration files <sbg-config-other-files>`.
 
 
 Usage

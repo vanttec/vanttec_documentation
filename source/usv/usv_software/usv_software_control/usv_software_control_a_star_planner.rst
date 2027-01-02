@@ -302,7 +302,7 @@ A STOP is published on every cycle while its cause lasts. A path is published wh
 
    [VERIFICAR] A* runs on every cycle, but the result is only published when the goal changes or after a STOP (``a_star_planner_node.cpp:338``). Consequences:
 
-   * If perception adds an obstacle on the current path, the new path is computed but not published. ``src/README.md`` says that every cycle replans and publishes (test "f) Replanning while moving").
+   * If perception adds an obstacle on the current path, the new path is computed but not published.
    * The publisher uses the default (volatile) QoS. If ``los_steering_node`` starts after the path was published, it gets nothing until the goal changes or a STOP happens.
    * The first pose of the published path stays the position of the boat at publication time.
 
